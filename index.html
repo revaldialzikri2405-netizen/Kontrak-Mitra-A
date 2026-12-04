@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- SUPABASE_CONFIG -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <style>
@@ -536,7 +537,7 @@
     <p class="muted">Akses kontrak acuan terbaru, generator dwibahasa, dan riwayat dokumen tim.</p>
 
     <div id="configWarning" class="notice error hidden">
-      <strong>Belum terhubung ke Supabase!</strong> Edit file <code>index.html</code> dan isi <code>SUPABASE_URL</code> serta <code>SUPABASE_ANON_KEY</code>.
+      <strong>Belum terhubung ke Supabase!</strong> Konfigurasi build GitHub Pages belum memiliki Project URL dan Publishable Key.
     </div>
     <div id="loginError" class="notice error hidden"></div>
 
@@ -859,11 +860,13 @@
 // =====================================================================
 // KONFIGURASI SUPABASE
 // =====================================================================
-const SUPABASE_URL = "https://lpjkhihdarlehixoskht.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_Cma34qB6pdFN6VveEY51Zw_uU_3-kJp";
-
-const isConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && !SUPABASE_URL.includes("PROJECT_ID_LO"));
-const sb = isConfigured && window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+const supabaseConfig = window.__KONTRAK_SUPABASE_CONFIG__ || {};
+const SUPABASE_URL = typeof supabaseConfig.url === "string" ? supabaseConfig.url : "";
+const SUPABASE_PUBLISHABLE_KEY = typeof supabaseConfig.publishableKey === "string" ? supabaseConfig.publishableKey : "";
+const isConfigured = Boolean(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY);
+const sb = isConfigured && window.supabase?.createClient
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+  : null;
 
 // =====================================================================
 // KONSTANTA & KAMUS SMART TAG
@@ -1567,9 +1570,15 @@ function populateSettingsForm() {
 // AKSI TEMPLATE & RIWAYAT (GLOBAL HANDLERS)
 // =====================================================================
 window.activateTemplate = async (id) => {
-  await sb.from("contract_templates").update({ is_active: false }).neq("id", id);
-  await sb.from("contract_templates").update({ is_active: true }).eq("id", id);
-  await loadAllData();
+  try {
+    const { error: deactivateError } = await sb.from("contract_templates").update({ is_active: false }).neq("id", id);
+    if (deactivateError) throw deactivateError;
+    const { error: activateError } = await sb.from("contract_templates").update({ is_active: true }).eq("id", id);
+    if (activateError) throw activateError;
+    await loadAllData();
+  } catch (error) {
+    alert("Gagal mengaktifkan template: " + error.message);
+  }
 };
 window.downloadTemplate = async (path, name) => {
   const { data, error } = await sb.storage.from("contract-templates").download(path);
@@ -1580,14 +1589,25 @@ window.downloadTemplate = async (path, name) => {
 };
 window.deleteTemplate = async (id, path) => {
   if (!confirm("Hapus template acuan ini?")) return;
-  await sb.storage.from("contract-templates").remove([path]);
-  await sb.from("contract_templates").delete().eq("id", id);
-  await loadAllData();
+  try {
+    const { error: storageError } = await sb.storage.from("contract-templates").remove([path]);
+    if (storageError) throw storageError;
+    const { error: rowError } = await sb.from("contract_templates").delete().eq("id", id);
+    if (rowError) throw rowError;
+    await loadAllData();
+  } catch (error) {
+    alert("Gagal menghapus template: " + error.message);
+  }
 };
 window.deleteHistory = async (id) => {
   if (!confirm("Hapus riwayat kontrak ini?")) return;
-  await sb.from("contract_history").delete().eq("id", id);
-  await loadAllData();
+  try {
+    const { error } = await sb.from("contract_history").delete().eq("id", id);
+    if (error) throw error;
+    await loadAllData();
+  } catch (error) {
+    alert("Gagal menghapus riwayat: " + error.message);
+  }
 };
 window.loadHistoryIntoForm = (id) => {
   const row = historyList.find(h => h.id === id);
@@ -1730,18 +1750,6 @@ form.addEventListener("submit", async (e) => {
       compression: "DEFLATE"
     });
 
-    // Simpan riwayat ke database Supabase
-    const savePayload = { ...v };
-    delete savePayload.signing_date_value; delete savePayload.effective_start_date_value; delete savePayload.effective_end_date_value;
-    await sb.from("contract_history").insert({
-      template_id: activeTemplate.id,
-      agreement_no: v.agreement_no,
-      partner_name: v.partner_name,
-      partner_code: v.partner_code,
-      form_data: savePayload,
-      created_by: currentUser.id
-    });
-
     const d = v.signing_date_value;
     const fileName = `Kontrak_MitraA_${safeName(v.partner_name)}_${d.getUTCFullYear()}${String(d.getUTCMonth()+1).padStart(2,"0")}${String(d.getUTCDate()).padStart(2,"0")}.docx`;
     if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
@@ -1749,6 +1757,19 @@ form.addEventListener("submit", async (e) => {
     $("downloadLink").href = currentObjectUrl;
     $("downloadLink").download = fileName;
     $("downloadLink").classList.remove("hidden");
+
+    // Simpan riwayat ke database Supabase setelah link unduhan siap.
+    const savePayload = { ...v };
+    delete savePayload.signing_date_value; delete savePayload.effective_start_date_value; delete savePayload.effective_end_date_value;
+    const { error: historyError } = await sb.from("contract_history").insert({
+      template_id: activeTemplate.id,
+      agreement_no: v.agreement_no,
+      partner_name: v.partner_name,
+      partner_code: v.partner_code,
+      form_data: savePayload,
+      created_by: currentUser.id
+    });
+    if (historyError) throw new Error("DOCX berhasil disusun, tetapi riwayat gagal disimpan: " + historyError.message);
 
     setStatus("Kontrak selesai dibuat & tersimpan di Riwayat! Klik 'Unduh Kontrak DOCX'.", "ready");
     await loadAllData();
