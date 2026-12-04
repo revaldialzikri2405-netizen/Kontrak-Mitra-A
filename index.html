@@ -1750,7 +1750,15 @@ form.addEventListener("submit", async (e) => {
       compression: "DEFLATE"
     });
 
-    // Simpan riwayat ke database Supabase
+    const d = v.signing_date_value;
+    const fileName = `Kontrak_MitraA_${safeName(v.partner_name)}_${d.getUTCFullYear()}${String(d.getUTCMonth()+1).padStart(2,"0")}${String(d.getUTCDate()).padStart(2,"0")}.docx`;
+    if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+    currentObjectUrl = URL.createObjectURL(outBlob);
+    $("downloadLink").href = currentObjectUrl;
+    $("downloadLink").download = fileName;
+    $("downloadLink").classList.remove("hidden");
+
+    // Simpan riwayat ke database Supabase setelah link unduhan siap.
     const savePayload = { ...v };
     delete savePayload.signing_date_value; delete savePayload.effective_start_date_value; delete savePayload.effective_end_date_value;
     const { error: historyError } = await sb.from("contract_history").insert({
@@ -1762,14 +1770,6 @@ form.addEventListener("submit", async (e) => {
       created_by: currentUser.id
     });
     if (historyError) throw new Error("DOCX berhasil disusun, tetapi riwayat gagal disimpan: " + historyError.message);
-
-    const d = v.signing_date_value;
-    const fileName = `Kontrak_MitraA_${safeName(v.partner_name)}_${d.getUTCFullYear()}${String(d.getUTCMonth()+1).padStart(2,"0")}${String(d.getUTCDate()).padStart(2,"0")}.docx`;
-    if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
-    currentObjectUrl = URL.createObjectURL(outBlob);
-    $("downloadLink").href = currentObjectUrl;
-    $("downloadLink").download = fileName;
-    $("downloadLink").classList.remove("hidden");
 
     setStatus("Kontrak selesai dibuat & tersimpan di Riwayat! Klik 'Unduh Kontrak DOCX'.", "ready");
     await loadAllData();
