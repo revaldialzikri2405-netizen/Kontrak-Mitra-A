@@ -34,4 +34,6 @@ const config = JSON.stringify({ url: parsedUrl.origin, publishableKey })
 const output = source.replace(marker, `<script>window.__KONTRAK_SUPABASE_CONFIG__ = ${config};</script>`);
 await mkdir(new URL("../dist/", import.meta.url), { recursive: true });
 await writeFile(new URL("../dist/index.html", import.meta.url), output, "utf8");
-console.log("Built dist/index.html with Supabase public configuration.");
+const favicon = await readFile(new URL("../favicon.svg", import.meta.url), "utf8");
+await writeFile(new URL("../dist/favicon.svg", import.meta.url), favicon, "utf8");
+console.log("Built dist/index.html and favicon.svg with Supabase public configuration.");
