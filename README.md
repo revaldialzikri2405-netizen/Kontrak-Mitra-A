@@ -1,6 +1,6 @@
-# Kontrak Mitra A
+# Kontrak Mitra J&T Cargo
 
-Static GitHub Pages app for the shared Kontrak Mitra A workspace.
+Static GitHub Pages app for the shared Kontrak Mitra J&T Cargo workspace.
 
 ## Supabase setup
 
@@ -12,3 +12,4 @@ Static GitHub Pages app for the shared Kontrak Mitra A workspace.
 The current app has password-based Supabase Auth. Every authenticated team account shares read/write access to contract settings, templates, and contract history, matching the existing UI. The RLS policies deny anonymous access. User and role administration is managed through Supabase Auth; the app does not currently expose separate admin/member roles.
 
 The contract form and DOCX generation remain in `index.html`. The build injects only the public Supabase URL and publishable key into the generated Pages artifact; neither credential is checked into source files.
+
