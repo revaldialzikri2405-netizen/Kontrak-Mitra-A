@@ -606,20 +606,59 @@
         </fieldset>
 
         <fieldset>
-          <legend><span class="sec-num">02</span> Mitra Perorangan / Pihak Kedua</legend>
+          <legend><span class="sec-num">02</span> Mitra / Pihak Kedua</legend>
+          <div class="field full" style="margin-bottom:16px;">
+            <label>Jenis mitra <span class="req">*</span></label>
+            <div class="radio-cards" role="radiogroup" aria-label="Jenis mitra">
+              <label class="radio-card selected" data-radio-card="individual">
+                <input id="partner_type_individual" type="radio" name="partner_type" value="individual" required checked>
+                <div>
+                  <span class="radio-title">Perorangan</span>
+                  <span class="radio-desc">Menggunakan nama dan alamat sesuai KTP.</span>
+                </div>
+              </label>
+              <label class="radio-card" data-radio-card="company">
+                <input id="partner_type_company" type="radio" name="partner_type" value="company">
+                <div>
+                  <span class="radio-title">Badan usaha (PT / CV)</span>
+                  <span class="radio-desc">Menggunakan data badan usaha dan perwakilannya.</span>
+                </div>
+              </label>
+            </div>
+          </div>
           <div class="grid">
             <div class="field">
-              <label for="partner_name">Nama mitra sesuai KTP <span class="req">*</span></label>
+              <label for="partner_name"><span id="partnerNameLabelText">Nama mitra sesuai KTP</span> <span class="req">*</span></label>
               <input id="partner_name" name="partner_name" placeholder="Nama lengkap sesuai KTP" required>
             </div>
             <div class="field">
-              <label for="partner_nik">NIK sesuai KTP (16 digit) <span class="req">*</span></label>
+              <label for="partner_nik"><span id="partnerNikLabelText">NIK sesuai KTP (16 digit)</span> <span class="req">*</span></label>
               <input id="partner_nik" name="partner_nik" type="text" inputmode="numeric" pattern="[0-9]{16}" minlength="16" maxlength="16" placeholder="1371xxxxxxxxxxxx" required>
             </div>
             <div class="field full">
-              <label for="partner_address">Alamat lengkap sesuai KTP <span class="req">*</span></label>
+              <label for="partner_address"><span id="partnerAddressLabelText">Alamat lengkap sesuai KTP</span> <span class="req">*</span></label>
               <input id="partner_address" name="partner_address" placeholder="Alamat lengkap sesuai KTP" required>
             </div>
+          </div>
+          <div id="partnerCompanyFields" class="grid hidden" style="margin-top:16px;">
+            <div class="field">
+              <label for="partner_entity_form">Bentuk badan usaha <span class="req">*</span></label>
+              <select id="partner_entity_form" name="partner_entity_form" disabled>
+                <option value="">Pilih PT atau CV</option>
+                <option value="PT">PT</option>
+                <option value="CV">CV</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="partner_representative_name">Nama perwakilan penandatangan <span class="req">*</span></label>
+              <input id="partner_representative_name" name="partner_representative_name" placeholder="Nama sesuai KTP perwakilan" disabled>
+            </div>
+            <div class="field full">
+              <label for="partner_representative_position">Jabatan perwakilan <span class="req">*</span></label>
+              <input id="partner_representative_position" name="partner_representative_position" placeholder="Contoh: Direktur / Sekutu Komplementer" disabled>
+            </div>
+          </div>
+          <div class="grid" style="margin-top:16px;">
             <div class="field">
               <label for="partner_code">Kode mitra <span class="req">*</span></label>
               <input id="partner_code" name="partner_code" placeholder="Contoh: PDG001" required>
@@ -649,7 +688,7 @@
             <div class="field full">
               <label for="second_party_notice_address">Alamat korespondensi <span class="req">*</span></label>
               <input id="second_party_notice_address" name="second_party_notice_address" required>
-              <label class="checkline"><input type="checkbox" id="second_party_notice_address_same"> Sama dengan alamat KTP mitra</label>
+              <label class="checkline"><input type="checkbox" id="second_party_notice_address_same"> Sama dengan alamat mitra</label>
             </div>
             <div class="field">
               <label for="second_party_notice_mobile">Nomor HP / WhatsApp <span class="req">*</span></label>
@@ -895,9 +934,13 @@ const BUILTIN_TAGS = {
   FIRST_PARTY_TELEPHONE: "Telp Kantor Pihak Pertama",
   FIRST_PARTY_MOBILE: "HP Pihak Pertama",
   FIRST_PARTY_EMAIL: "Email Pihak Pertama",
-  PARTNER_NAME: "Nama Mitra (KTP)",
-  PARTNER_NIK: "NIK Mitra (16 digit)",
-  PARTNER_ADDRESS: "Alamat KTP Mitra",
+  PARTNER_NAME: "Nama Mitra / Badan Usaha",
+  PARTNER_NIK: "NIK Mitra / Perwakilan (16 digit)",
+  PARTNER_ADDRESS: "Alamat Mitra / Badan Usaha",
+  PARTNER_TYPE: "Jenis Mitra (perorangan/badan usaha)",
+  PARTNER_ENTITY_FORM: "Bentuk badan usaha (PT/CV)",
+  PARTNER_REPRESENTATIVE_NAME: "Nama Perwakilan Mitra",
+  PARTNER_REPRESENTATIVE_POSITION: "Jabatan Perwakilan Mitra",
   PARTNER_CODE: "Kode Mitra",
   PARTNER_DESCRIPTION: "Uraian Mitra",
   OPERATING_AREA: "Area Operasional",
@@ -1123,6 +1166,10 @@ function buildSmartTagMap(v) {
     PARTNER_NAME: v.partner_name,
     PARTNER_NIK: v.partner_nik,
     PARTNER_ADDRESS: v.partner_address,
+    PARTNER_TYPE: v.partner_type === "company" ? "Badan usaha" : "Perorangan",
+    PARTNER_ENTITY_FORM: v.partner_type === "company" ? v.partner_entity_form : "Perorangan",
+    PARTNER_REPRESENTATIVE_NAME: v.partner_type === "company" ? v.partner_representative_name : v.partner_name,
+    PARTNER_REPRESENTATIVE_POSITION: v.partner_type === "company" ? v.partner_representative_position : "",
     PARTNER_CODE: v.partner_code,
     PARTNER_DESCRIPTION: v.partner_description,
     OPERATING_AREA: v.operating_area,
@@ -1284,6 +1331,8 @@ function replaceParagraphLegacy(p, v, signatureIndex, contactIndexes) {
 
   const fp = appSettings.first_party;
   const pen = appSettings.fixed_penalties;
+  const partnerRepresentativeName = v.partner_type === "company" ? v.partner_representative_name : v.partner_name;
+  const partnerEntityForm = v.partner_type === "company" ? v.partner_entity_form : "Perorangan";
   const contactLabel = text.trim().replace(/\s+/g, " ").toLowerCase();
   const labelRules = [
     [/^to\/\s*kepada/, "to"], [/^for attention\s*\/\s*untuk perhatian/, "attention"],
@@ -1329,11 +1378,17 @@ function replaceParagraphLegacy(p, v, signatureIndex, contactIndexes) {
   add("\\[Nama Badan Usaha/\\s*Perorangan Mitra\\]", v.partner_name);
   add("\\[Nama Badan Usaha/\\s*Perorangan\\]", v.partner_name);
   add("\\[Nama Badan Usaha PIHAK KEDUA\\]", v.partner_name);
+  add("\\[Jenis Mitra\\]", partnerEntityForm);
+  add("\\[Bentuk Badan Usaha\\]", partnerEntityForm);
+  add("\\[Nama Perwakilan PIHAK KEDUA\\]", partnerRepresentativeName);
+  add("\\[Representative Name\\]", partnerRepresentativeName);
+  add("\\[Jabatan Perwakilan PIHAK KEDUA\\]", v.partner_type === "company" ? v.partner_representative_position : "");
+  add("\\[Representative Position\\]", v.partner_type === "company" ? v.partner_representative_position : "");
   add("\\[NIK Mitra\\]", v.partner_nik);
   add("\\[Pemberi Kuasa\\]", fp.first_party_authorizer);
   add("\\[Address\\]", v.partner_address); add("\\[Alamat\\]", v.partner_address);
   add("\\[Insert Partner Code\\]", v.partner_code); add("\\[masukkan kode mitra\\]", v.partner_code);
-  if (text.trim().toLowerCase() === "[nama perwakilan]") { add("\\[nama perwakilan\\]", signatureIndex.value === 0 ? fp.first_party_signatory : v.partner_name); signatureIndex.value++; }
+  if (text.trim().toLowerCase() === "[nama perwakilan]") { add("\\[nama perwakilan\\]", signatureIndex.value === 0 ? fp.first_party_signatory : partnerRepresentativeName); signatureIndex.value++; }
   if (low.includes("branch head") || low.includes("kepala cabang")) add("\\[Area\\]", fp.first_party_branch_area);
   if (low.includes("registered within the first party") && low.includes("partner code")) add("\\[insert\\]", v.partner_description);
   if (low.includes("terdaftar pada sistem pihak pertama")) add("\\[insert\\]", v.partner_description);
@@ -1615,8 +1670,8 @@ window.loadHistoryIntoForm = (id) => {
   if (!row || !row.form_data) return;
   const d = row.form_data;
   for (const [k, val] of Object.entries(d)) {
-    if (k === "deposit_payment_option") {
-      const r = document.querySelector(`input[name="deposit_payment_option"][value="${val}"]`);
+    if (k === "deposit_payment_option" || k === "partner_type") {
+      const r = document.querySelector(`input[name="${k}"][value="${val}"]`);
       if (r) r.checked = true;
     } else if (k === "custom_fields" && val && typeof val === "object") {
       for (const [ck, cv] of Object.entries(val)) {
@@ -1628,7 +1683,12 @@ window.loadHistoryIntoForm = (id) => {
       if (el) el.value = val ?? "";
     }
   }
+  if (!d.partner_type) {
+    const defaultPartnerType = document.querySelector('input[name="partner_type"][value="individual"]');
+    if (defaultPartnerType) defaultPartnerType.checked = true;
+  }
   setPaymentFields();
+  setPartnerTypeFields();
   updateProgress();
   switchTab("tabForm");
   setStatus(`Data kontrak "${d.partner_name}" dimuat. Silakan ubah lalu klik Buat & Simpan Kontrak DOCX.`, "ready");
@@ -1644,11 +1704,34 @@ function setStatus(msg, kind = "") {
   $("status").classList.toggle("error", kind === "error");
 }
 function valueOf(name) { return String(new FormData(form).get(name) ?? "").trim(); }
+function syncRadioCardStyles() {
+  document.querySelectorAll(".radio-card").forEach(card => {
+    const input = card.querySelector("input[type=radio]");
+    card.classList.toggle("selected", Boolean(input?.checked));
+  });
+}
+function setPartnerTypeFields() {
+  const isCompany = valueOf("partner_type") === "company";
+  $("partnerCompanyFields").classList.toggle("hidden", !isCompany);
+  for (const id of ["partner_entity_form", "partner_representative_name", "partner_representative_position"]) {
+    const field = $(id);
+    field.disabled = !isCompany;
+    field.required = isCompany;
+  }
+  $("partnerNameLabelText").textContent = isCompany ? "Nama PT / CV sesuai legalitas" : "Nama mitra sesuai KTP";
+  $("partnerNikLabelText").textContent = isCompany ? "NIK perwakilan (16 digit)" : "NIK sesuai KTP (16 digit)";
+  $("partnerAddressLabelText").textContent = isCompany ? "Alamat badan usaha sesuai legalitas" : "Alamat lengkap sesuai KTP";
+  $("partner_name").placeholder = isCompany ? "Nama lengkap PT / CV sesuai legalitas" : "Nama lengkap sesuai KTP";
+  $("partner_nik").placeholder = isCompany ? "NIK perwakilan 16 digit" : "1371xxxxxxxxxxxx";
+  $("partner_address").placeholder = isCompany ? "Alamat badan usaha sesuai legalitas" : "Alamat lengkap sesuai KTP";
+  syncRadioCardStyles();
+}
 function setPaymentFields() {
   const inst = valueOf("deposit_payment_option") === "installment";
   $("installmentFields").classList.toggle("hidden", !inst);
   $("deposit_first_payment_idr").required = inst;
   $("deposit_monthly_installment_idr").required = inst;
+  syncRadioCardStyles();
 }
 function syncNoticeAddress() {
   const same = $("second_party_notice_address_same").checked;
@@ -1657,7 +1740,7 @@ function syncNoticeAddress() {
   else target.readOnly = false;
 }
 function updateProgress() {
-  const controls = [...form.querySelectorAll("input[required]")].filter(el => !el.closest(".hidden"));
+  const controls = [...form.querySelectorAll("input[required], select[required]")].filter(el => !el.closest(".hidden"));
   const done = controls.filter(el => el.type === "radio" ? Boolean(form.querySelector(`input[name="${el.name}"]:checked`)) : el.value.trim() !== "").length;
   const percent = controls.length ? Math.round(100 * done / controls.length) : 0;
   $("progressPct").textContent = percent + "%";
@@ -1681,9 +1764,13 @@ function collectFormValues() {
     agreement_no: valueOf("agreement_no").replace(/^\[([\s\S]*)\]$/, "$1").trim(),
     signing_date: valueOf("signing_date"),
     signing_location: valueOf("signing_location"),
+    partner_type: valueOf("partner_type"),
     partner_name: valueOf("partner_name"),
     partner_nik: valueOf("partner_nik"),
     partner_address: valueOf("partner_address"),
+    partner_entity_form: valueOf("partner_entity_form"),
+    partner_representative_name: valueOf("partner_representative_name"),
+    partner_representative_position: valueOf("partner_representative_position"),
     partner_code: valueOf("partner_code"),
     partner_description: valueOf("partner_description"),
     operating_area: valueOf("operating_area"),
@@ -1704,7 +1791,13 @@ function collectFormValues() {
     custom_fields: {}
   };
   if (!v.agreement_no) throw new Error("Nomor perjanjian wajib diisi.");
-  if (!/^[0-9]{16}$/.test(v.partner_nik)) throw new Error("NIK mitra harus tepat 16 digit angka.");
+  if (!["individual", "company"].includes(v.partner_type)) throw new Error("Pilih jenis mitra terlebih dahulu.");
+  if (!/^[0-9]{16}$/.test(v.partner_nik)) throw new Error(v.partner_type === "company" ? "NIK perwakilan harus tepat 16 digit angka." : "NIK mitra harus tepat 16 digit angka.");
+  if (v.partner_type === "company") {
+    if (!["PT", "CV"].includes(v.partner_entity_form)) throw new Error("Pilih bentuk badan usaha PT atau CV.");
+    if (!v.partner_representative_name) throw new Error("Nama perwakilan penandatangan wajib diisi.");
+    if (!v.partner_representative_position) throw new Error("Jabatan perwakilan wajib diisi.");
+  }
   if (!["full", "installment"].includes(v.deposit_payment_option)) throw new Error("Pilih salah satu skema deposit.");
   v.signing_date_value = parseDateUTC(v.signing_date, "Tanggal penandatanganan");
   v.effective_start_date_value = parseDateUTC(v.effective_start_date, "Tanggal mulai");
@@ -1863,14 +1956,20 @@ function switchTab(tabId) {
   document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("hidden", p.id !== tabId));
 }
 document.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
-form.addEventListener("change", (e) => { if (e.target.name === "deposit_payment_option") setPaymentFields(); updateProgress(); });
+form.addEventListener("change", (e) => {
+  if (e.target.name === "deposit_payment_option") setPaymentFields();
+  if (e.target.name === "partner_type") setPartnerTypeFields();
+  updateProgress();
+});
 form.addEventListener("input", (e) => { if (e.target.id === "partner_address" && $("second_party_notice_address_same").checked) syncNoticeAddress(); updateProgress(); });
 $("second_party_notice_address_same").addEventListener("change", () => { syncNoticeAddress(); updateProgress(); });
-$("clearButton").addEventListener("click", () => { form.reset(); setPaymentFields(); syncNoticeAddress(); $("downloadLink").classList.add("hidden"); updateProgress(); });
+$("clearButton").addEventListener("click", () => { form.reset(); setPaymentFields(); setPartnerTypeFields(); syncNoticeAddress(); $("downloadLink").classList.add("hidden"); updateProgress(); });
 $("historySearch").addEventListener("input", (e) => renderHistoryTable(e.target.value));
 
 // Render Kamus Tag
 $("tagCheatSheet").innerHTML = Object.entries(BUILTIN_TAGS).map(([k, desc]) => `<div class="tag-item"><code>{{${k}}}</code><br><span class="muted">${desc}</span></div>`).join("");
+
+setPartnerTypeFields();
 
 $("loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -1918,3 +2017,4 @@ init();
 </script>
 </body>
 </html>
+
