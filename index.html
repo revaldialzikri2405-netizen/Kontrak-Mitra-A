@@ -934,6 +934,8 @@ const BUILTIN_TAGS = {
   FIRST_PARTY_TELEPHONE: "Telp Kantor Pihak Pertama",
   FIRST_PARTY_MOBILE: "HP Pihak Pertama",
   FIRST_PARTY_EMAIL: "Email Pihak Pertama",
+  FIRST_PARTY_NOTICE_ATTENTION: "PIC Korespondensi Pihak Pertama",
+  FIRST_PARTY_NOTICE_ADDRESS: "Alamat Korespondensi Pihak Pertama",
   PARTNER_NAME: "Nama Mitra / Badan Usaha",
   PARTNER_NIK: "NIK Mitra / Perwakilan (16 digit)",
   PARTNER_ADDRESS: "Alamat Mitra / Badan Usaha",
@@ -1163,6 +1165,8 @@ function buildSmartTagMap(v) {
     FIRST_PARTY_TELEPHONE: fp.first_party_notice_telephone,
     FIRST_PARTY_MOBILE: fp.first_party_notice_mobile,
     FIRST_PARTY_EMAIL: fp.first_party_notice_email,
+    FIRST_PARTY_NOTICE_ATTENTION: fp.first_party_notice_attention,
+    FIRST_PARTY_NOTICE_ADDRESS: fp.first_party_notice_address,
     PARTNER_NAME: v.partner_name,
     PARTNER_NIK: v.partner_nik,
     PARTNER_ADDRESS: v.partner_address,
@@ -1279,6 +1283,7 @@ async function generateDynamicDocx(zip, v) {
   const tagMap = buildSmartTagMap(v);
   const parts = Object.keys(zip.files).filter(n => n === "word/document.xml" || /^word\/(header|footer)\d+\.xml$/.test(n));
   const missingTags = new Set();
+  const contactIndexes = {};
 
   for (const part of parts) {
     const xml = await zip.file(part).async("string");
@@ -1288,6 +1293,7 @@ async function generateDynamicDocx(zip, v) {
     for (const p of doc.getElementsByTagNameNS(WORD_NS, "p")) {
       const nodes = textNodes(p);
       const txt = nodes.map(n => n.textContent || "").join("");
+      if (part === "word/document.xml" && !txt.includes("{{")) appendContactValueDynamic(p, v, contactIndexes);
       if (!txt.includes("{{")) continue;
       const matches = [...txt.matchAll(/\{\{\s*([A-Z0-9_]+)\s*\}\}/g)].reverse();
       for (const m of matches) {
@@ -1322,6 +1328,29 @@ function appendContactValueLegacy(p, value, contactIndexes) {
   setNodeText(last, full.trimEnd().endsWith(":") ? old + value : old + ": " + value);
   contactIndexes[kind] = (contactIndexes[kind] || 0) + 1;
   return true;
+}
+
+function appendContactValueDynamic(p, v, contactIndexes) {
+  const label = paragraphText(p).trim().replace(/\s+/g, " ").toLowerCase();
+  const rules = [
+    ["to", /^to\/\s*kepada/],
+    ["attention", /^for attention\s*\/\s*untuk perhatian/],
+    ["address", /^address\s*\/\s*alamat/],
+    ["telephone", /^telephone\s*\/\s*telepon/],
+    ["mobile", /^phone number\s*\/\s*telephone seluler/],
+    ["email", /^mail\s*\/\s*email/]
+  ];
+  const kind = rules.find(([, pat]) => pat.test(label))?.[0];
+  if (!kind) return false;
+
+  const fp = appSettings.first_party || {};
+  const index = contactIndexes[kind] || 0;
+  let value;
+  if (kind === "to") value = index === 0 ? `PT ${fp.first_party_pt_entity || ""}` : v.partner_name;
+  else if (kind === "attention") value = index === 0 ? fp.first_party_notice_attention : v.second_party_notice_attention;
+  else if (kind === "address") value = index === 0 ? fp.first_party_notice_address : v.second_party_notice_address;
+  else value = index === 0 ? fp[`first_party_notice_${kind}`] : v[`second_party_notice_${kind}`];
+  return appendContactValueLegacy(p, String(value ?? ""), contactIndexes);
 }
 
 function replaceParagraphLegacy(p, v, signatureIndex, contactIndexes) {
@@ -2018,4 +2047,3 @@ init();
 </body>
 </html>
 
-1848:    const fileName = `${safeName(activeTemplate.name)}_${safeName(v.partner_name)}_${d.getUTCFullYear()}${String(d.getUTCMonth()+1).padStart(2,"0")}${String(d.getUTCDate()).padStart(2,"0")}.docx`;
