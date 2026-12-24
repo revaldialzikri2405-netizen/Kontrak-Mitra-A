@@ -1005,6 +1005,13 @@ function showToast(msg) {
 }
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m])); }
 function safeName(text) { return String(text || "File").normalize("NFKD").replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 64) || "Mitra"; }
+function templateNameForDownload(name, date) {
+  const currentMonth = MONTHS_ID[date.getUTCMonth()];
+  const source = String(name || "Kontrak Mitra").trim();
+  const monthPattern = new RegExp(`\\b(?:${[...MONTHS_ID, ...MONTHS_EN].join("|")})\\b`, "i");
+  if (monthPattern.test(source)) return source.replace(new RegExp(monthPattern.source, "gi"), currentMonth);
+  return `${source} ${currentMonth}`;
+}
 function moneyText(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
 function dateEn(d) { return `${d.getUTCDate()} ${MONTHS_EN[d.getUTCMonth()]} ${d.getUTCFullYear()}`; }
 function dateId(d) { return `${d.getUTCDate()} ${MONTHS_ID[d.getUTCMonth()]} ${d.getUTCFullYear()}`; }
@@ -1872,7 +1879,7 @@ form.addEventListener("submit", async (e) => {
     });
 
     const d = v.signing_date_value;
-    const fileName = `${safeName(activeTemplate.name)}_${safeName(v.partner_name)}_${d.getUTCFullYear()}${String(d.getUTCMonth()+1).padStart(2,"0")}${String(d.getUTCDate()).padStart(2,"0")}.docx`;
+    const fileName = `${safeName(templateNameForDownload(activeTemplate.name, d))}_${safeName(v.partner_name)}_${d.getUTCFullYear()}${String(d.getUTCMonth()+1).padStart(2,"0")}${String(d.getUTCDate()).padStart(2,"0")}.docx`;
     if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
     currentObjectUrl = URL.createObjectURL(outBlob);
     $("downloadLink").href = currentObjectUrl;
