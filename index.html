@@ -1005,12 +1005,13 @@ function showToast(msg) {
 }
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m])); }
 function safeName(text) { return String(text || "File").normalize("NFKD").replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 64) || "Mitra"; }
-function templateNameForDownload(name, date) {
-  const currentMonth = MONTHS_ID[date.getUTCMonth()];
+function templateNameForDownload(name) {
   const source = String(name || "Kontrak Mitra").trim();
-  const monthPattern = new RegExp(`\\b(?:${[...MONTHS_ID, ...MONTHS_EN].join("|")})\\b`, "i");
-  if (monthPattern.test(source)) return source.replace(new RegExp(monthPattern.source, "gi"), currentMonth);
-  return `${source} ${currentMonth}`;
+  const monthPattern = new RegExp(`\\b(?:${[...MONTHS_ID, ...MONTHS_EN].join("|")})\\b`, "gi");
+  return source.replace(monthPattern, " ").replace(/\s+/g, " ").replace(/\s*[-_]+\s*$/g, "").trim() || "Kontrak Mitra";
+}
+function safeFileSegment(text) {
+  return String(text || "File").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 _-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 64) || "File";
 }
 function moneyText(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
 function dateEn(d) { return `${d.getUTCDate()} ${MONTHS_EN[d.getUTCMonth()]} ${d.getUTCFullYear()}`; }
@@ -1878,8 +1879,9 @@ form.addEventListener("submit", async (e) => {
       compression: "DEFLATE"
     });
 
-    const d = v.signing_date_value;
-    const fileName = `${safeName(templateNameForDownload(activeTemplate.name, d))}_${safeName(v.partner_name)}_${d.getUTCFullYear()}${String(d.getUTCMonth()+1).padStart(2,"0")}${String(d.getUTCDate()).padStart(2,"0")}.docx`;
+    const createdAt = new Date();
+    const createdDate = `${createdAt.getFullYear()}${String(createdAt.getMonth()+1).padStart(2,"0")}${String(createdAt.getDate()).padStart(2,"0")}`;
+    const fileName = `${safeFileSegment(templateNameForDownload(activeTemplate.name))}-${safeFileSegment(v.partner_code)}-${safeFileSegment(v.partner_name)}-${createdDate}.docx`;
     if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
     currentObjectUrl = URL.createObjectURL(outBlob);
     $("downloadLink").href = currentObjectUrl;
