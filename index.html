@@ -12,6 +12,7 @@
   <!-- SUPABASE_CONFIG -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/docx-preview@0.4.1/dist/docx-preview.min.js"></script>
   <style>
     :root {
       color-scheme: dark;
@@ -454,6 +455,30 @@
     tr:last-child td { border-bottom: 0; }
     tbody tr:hover td { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
 
+    .history-preview-dialog {
+      width: min(1100px, calc(100vw - 24px));
+      height: min(92vh, 1000px);
+      max-width: none;
+      max-height: 92vh;
+      padding: 0;
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      overflow: hidden;
+      background: var(--surface-solid);
+      color: var(--text);
+    }
+    .history-preview-dialog::backdrop { background: rgba(2, 6, 23, 0.74); backdrop-filter: blur(3px); }
+    .history-preview-header { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--border); background: var(--surface-solid); }
+    .history-preview-heading h2 { margin: 0; font-size: 17px; }
+    .history-preview-heading .muted { margin: 2px 0 0; }
+    .history-preview-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .history-preview-content { height: calc(100% - 72px); overflow: auto; padding: 16px; background: var(--surface-2); }
+    @media (max-width: 600px) {
+      .history-preview-dialog { width: calc(100vw - 12px); height: 96vh; max-height: 96vh; }
+      .history-preview-header { align-items: flex-start; flex-direction: column; }
+      .history-preview-content { height: calc(100% - 118px); padding: 8px; }
+    }
+
     code {
       font-family: var(--font-mono);
       background: var(--surface-2);
@@ -891,6 +916,20 @@
 </main>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<dialog id="historyPreviewDialog" class="history-preview-dialog" aria-labelledby="historyPreviewTitle">
+  <div class="history-preview-header">
+    <div class="history-preview-heading">
+      <h2 id="historyPreviewTitle">Pratinjau Kontrak</h2>
+      <p id="historyPreviewStatus" class="muted">Menyiapkan pratinjau...</p>
+    </div>
+    <div class="history-preview-actions">
+      <button id="historyPreviewDownload" type="button" class="btn-sm btn-download" disabled>Unduh Kontrak</button>
+      <button id="historyPreviewClose" type="button" class="btn-sm btn-secondary">Tutup</button>
+    </div>
+  </div>
+  <div id="historyPreviewContent" class="history-preview-content"></div>
+</dialog>
 
 <script>
 "use strict";
@@ -1634,6 +1673,8 @@ function renderHistoryTable(filter = "") {
       <td><strong>${esc(h.partner_name)}</strong></td>
       <td>${esc(h.partner_code)}</td>
       <td>
+        <button type="button" class="btn-sm btn-secondary" onclick="previewHistory('${h.id}')">Pratinjau</button>
+        <button type="button" class="btn-sm btn-download" onclick="downloadHistory('${h.id}')">Unduh</button>
         <button type="button" class="btn-sm btn-secondary" onclick="loadHistoryIntoForm('${h.id}')">Muat ke Form</button>
         <button type="button" class="btn-sm btn-danger" onclick="deleteHistory('${h.id}')">Hapus</button>
       </td>
@@ -1700,6 +1741,101 @@ window.deleteHistory = async (id) => {
     alert("Gagal menghapus riwayat: " + error.message);
   }
 };
+function valuesFromHistory(row) {
+  const saved = row.form_data && typeof row.form_data === "object" ? row.form_data : {};
+  const v = {
+    ...saved,
+    agreement_no: saved.agreement_no || row.agreement_no,
+    partner_name: saved.partner_name || row.partner_name,
+    partner_code: saved.partner_code || row.partner_code,
+    partner_type: saved.partner_type || "individual",
+    deposit_payment_option: saved.deposit_payment_option || "full",
+    custom_fields: saved.custom_fields && typeof saved.custom_fields === "object" ? saved.custom_fields : {}
+  };
+  v.signing_date_value = parseDateUTC(v.signing_date, "Tanggal penandatanganan");
+  v.effective_start_date_value = parseDateUTC(v.effective_start_date, "Tanggal mulai");
+  v.effective_end_date_value = parseDateUTC(v.effective_end_date, "Tanggal akhir");
+  v.term_years_value = parseIntStrict(String(v.term_years ?? ""), "Lama perjanjian", 1);
+  v.material_fee_idr_value = parseIntStrict(String(v.material_fee_idr ?? ""), "Biaya material");
+  v.deposit_fee_idr_value = parseIntStrict(String(v.deposit_fee_idr ?? ""), "Total biaya deposit");
+  v.branding_fee_idr_value = parseIntStrict(String(v.branding_fee_idr ?? ""), "Biaya branding");
+  if (v.deposit_payment_option === "installment") {
+    v.deposit_first_payment_idr_value = parseIntStrict(String(v.deposit_first_payment_idr ?? ""), "Deposit pertama");
+    v.deposit_monthly_installment_idr_value = parseIntStrict(String(v.deposit_monthly_installment_idr ?? ""), "Angsuran bulanan");
+  }
+  return v;
+}
+function contractFileName(templateName, partnerCode, partnerName, createdAt = new Date()) {
+  const date = createdAt instanceof Date && !Number.isNaN(createdAt.getTime()) ? createdAt : new Date();
+  const createdDate = `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, "0")}${String(date.getDate()).padStart(2, "0")}`;
+  return `${safeFileSegment(templateNameForDownload(templateName))}-${safeFileSegment(partnerCode)}-${safeFileSegment(partnerName)}-${createdDate}.docx`;
+}
+async function buildHistoryDocx(row) {
+  const template = templatesList.find(t => t.id === row.template_id);
+  if (!template) throw new Error("Kontrak acuan untuk riwayat ini sudah tidak tersedia.");
+  const { data: templateBlob, error } = await sb.storage.from("contract-templates").download(template.file_path);
+  if (error) throw new Error("Gagal mengambil kontrak acuan: " + error.message);
+  const v = valuesFromHistory(row);
+  const zip = await JSZip.loadAsync(templateBlob);
+  if (template.mode === "dynamic") await generateDynamicDocx(zip, v);
+  else await generateLegacyDocx(zip, v);
+  const blob = await zip.generateAsync({
+    type: "blob",
+    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    compression: "DEFLATE"
+  });
+  return { blob, fileName: contractFileName(template.name, v.partner_code, v.partner_name, new Date(row.created_at)) };
+}
+function downloadContractBlob(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+let currentHistoryPreview = null;
+window.previewHistory = async (id) => {
+  const row = historyList.find(h => h.id === id);
+  if (!row) return;
+  const dialog = $("historyPreviewDialog");
+  const content = $("historyPreviewContent");
+  const status = $("historyPreviewStatus");
+  currentHistoryPreview = null;
+  $("historyPreviewTitle").textContent = `Pratinjau Kontrak — ${row.partner_name}`;
+  $("historyPreviewDownload").disabled = true;
+  content.innerHTML = "";
+  status.className = "muted";
+  status.textContent = "Menyiapkan pratinjau...";
+  dialog.showModal();
+  try {
+    if (!window.docx?.renderAsync) throw new Error("Fitur pratinjau belum termuat. Muat ulang halaman lalu coba lagi.");
+    const generated = await buildHistoryDocx(row);
+    currentHistoryPreview = generated;
+    await window.docx.renderAsync(generated.blob, content);
+    status.textContent = row.agreement_no ? `No. Perjanjian ${row.agreement_no}` : "Pratinjau kontrak";
+    $("historyPreviewDownload").disabled = false;
+  } catch (error) {
+    status.className = "notice error";
+    status.textContent = "Pratinjau gagal: " + (error.message || error);
+  }
+};
+window.downloadHistory = async (id) => {
+  const row = historyList.find(h => h.id === id);
+  if (!row) return;
+  try {
+    const generated = await buildHistoryDocx(row);
+    downloadContractBlob(generated.blob, generated.fileName);
+  } catch (error) {
+    alert("Gagal mengunduh ulang kontrak: " + (error.message || error));
+  }
+};
+$("historyPreviewDownload").addEventListener("click", () => {
+  if (currentHistoryPreview) downloadContractBlob(currentHistoryPreview.blob, currentHistoryPreview.fileName);
+});
+$("historyPreviewClose").addEventListener("click", () => $("historyPreviewDialog").close());
 window.loadHistoryIntoForm = (id) => {
   const row = historyList.find(h => h.id === id);
   if (!row || !row.form_data) return;
@@ -1879,9 +2015,7 @@ form.addEventListener("submit", async (e) => {
       compression: "DEFLATE"
     });
 
-    const createdAt = new Date();
-    const createdDate = `${createdAt.getFullYear()}${String(createdAt.getMonth()+1).padStart(2,"0")}${String(createdAt.getDate()).padStart(2,"0")}`;
-    const fileName = `${safeFileSegment(templateNameForDownload(activeTemplate.name))}-${safeFileSegment(v.partner_code)}-${safeFileSegment(v.partner_name)}-${createdDate}.docx`;
+    const fileName = contractFileName(activeTemplate.name, v.partner_code, v.partner_name);
     if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
     currentObjectUrl = URL.createObjectURL(outBlob);
     $("downloadLink").href = currentObjectUrl;
