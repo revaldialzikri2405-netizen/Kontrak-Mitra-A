@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 
 const marker = "<!-- SUPABASE_CONFIG -->";
 const projectUrl = process.env.SUPABASE_URL?.trim();
@@ -36,4 +36,6 @@ await mkdir(new URL("../dist/", import.meta.url), { recursive: true });
 await writeFile(new URL("../dist/index.html", import.meta.url), output, "utf8");
 const favicon = await readFile(new URL("../favicon.svg", import.meta.url), "utf8");
 await writeFile(new URL("../dist/favicon.svg", import.meta.url), favicon, "utf8");
-console.log("Built dist/index.html and favicon.svg with Supabase public configuration.");
+await cp(new URL("../assets/", import.meta.url), new URL("../dist/assets/", import.meta.url), { recursive: true });
+console.log("Built dist/index.html, favicon.svg, and static assets with Supabase public configuration.");
+
