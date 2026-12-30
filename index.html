@@ -467,16 +467,19 @@
       background: var(--surface-solid);
       color: var(--text);
     }
+    .history-preview-dialog[open] { display:flex; flex-direction:column; }
     .history-preview-dialog::backdrop { background: rgba(2, 6, 23, 0.74); backdrop-filter: blur(3px); }
     .history-preview-header { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--border); background: var(--surface-solid); }
     .history-preview-heading h2 { margin: 0; font-size: 17px; }
     .history-preview-heading .muted { margin: 2px 0 0; }
     .history-preview-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .history-preview-content { height: calc(100% - 72px); overflow: auto; padding: 16px; background: var(--surface-2); }
+    .history-preview-content { flex:1; min-height:0; overflow:auto; background:#858585; }
+    .history-preview-heading { min-width:0; overflow-wrap:anywhere; }
+    .history-preview-actions { flex-shrink:0; }
     @media (max-width: 600px) {
       .history-preview-dialog { width: calc(100vw - 12px); height: 96vh; max-height: 96vh; }
       .history-preview-header { align-items: flex-start; flex-direction: column; }
-      .history-preview-content { height: calc(100% - 118px); padding: 8px; }
+      .history-preview-header { gap:8px; padding:10px 12px; }
     }
 
     code {
@@ -1796,6 +1799,236 @@ function downloadContractBlob(blob, fileName) {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
+// Resolve Word lists in document order, including hidden counters. CSS counters
+// lose the parent when a list starts at level 2 or crosses table cells.
+function wordListLabels(numbering) {
+  const attr = (node, key) => node?.getAttributeNS(WORD_NS, key);
+  const child = (node, key) => node && Array.from(node.children).find(el => el.localName === key);
+  const value = (node, key) => attr(child(node, key), "val");
+  const index = (node, key, id) => new Map(Array.from(node?.children || [])
+    .filter(el => el.localName === key).map(el => [attr(el, id), el]));
+  const abstracts = index(numbering, "abstractNum", "abstractNumId");
+  const lists = new Map();
+  for (const [id, num] of index(numbering, "num", "numId")) {
+    const base = index(abstracts.get(value(num, "abstractNumId")), "lvl", "ilvl");
+    const overrides = index(num, "lvlOverride", "ilvl");
+    const levels = Array.from({length: 9}, (_, k) => {
+      const override = overrides.get(String(k));
+      const def = child(override, "lvl") || base.get(String(k));
+      if (!def) return null;
+      const restart = value(def, "lvlRestart");
+      return {
+        start: Number(value(override, "startOverride") ?? value(def, "start") ?? 1),
+        format: value(def, "numFmt"), pattern: value(def, "lvlText"),
+        legal: !!child(def, "isLgl") && value(def, "isLgl") !== "0",
+        restart: restart == null ? k : Number(restart),
+        ind: child(child(def, "pPr"), "ind")
+      };
+    });
+    lists.set(id, {levels, counters: []});
+  }
+  function format(n, type) {
+    if (type === "none") return "";
+    if (type === "decimalZero") return String(n).padStart(2, "0");
+    if (n > 0 && /^(lower|upper)Letter$/.test(type)) {
+      return String.fromCharCode((type === "upperLetter" ? 65 : 97) + (n-1)%26)
+        .repeat(Math.min(100, Math.ceil(n/26)));
+    }
+    if (n > 0 && n < 4000 && /^(lower|upper)Roman$/.test(type)) {
+      let result = "";
+      for (const [v, r] of [[1000,"M"],[900,"CM"],[500,"D"],[400,"CD"],[100,"C"],[90,"XC"],[50,"L"],[40,"XL"],[10,"X"],[9,"IX"],[5,"V"],[4,"IV"],[1,"I"]]) {
+        while (n >= v) { result += r; n -= v; }
+      }
+      return type === "upperRoman" ? result : result.toLowerCase();
+    }
+    return String(n);
+  }
+  return props => {
+    const num = child(props, "numPr");
+    const id = value(num, "numId");
+    const list = lists.get(id);
+    const level = Number(value(num, "ilvl") ?? 0);
+    if (!list || id === "0" || !list.levels[level]) return null;
+    const {levels, counters} = list;
+    const def = levels[level];
+    for (let k = 0; k < level; k++) counters[k] ??= levels[k]?.start ?? 1;
+    counters[level] = (counters[level] ?? def.start - 1) + 1;
+    for (let k = level + 1; k < levels.length; k++) {
+      if (levels[k]?.restart > level) counters[k] = undefined;
+    }
+    if (def.pattern == null || def.format === "bullet") return null;
+    const label = def.pattern.replace(/%([1-9])/g, (_, i) => {
+      const j = Number(i) - 1;
+      return format(counters[j] ?? levels[j]?.start ?? 1, def.legal ? "decimal" : levels[j]?.format);
+    });
+    const ind = child(props, "ind");
+    const left = Number(attr(ind,"start") ?? attr(ind,"left") ?? attr(def.ind,"left") ?? 720);
+    const hanging = Number(attr(ind,"hanging") ?? attr(def.ind,"hanging") ?? 0);
+    return {label, left, hanging, num};
+  };
+}
+
+async function prepareWordPreview(blob) {
+  // Mutate a separate in-memory package only. The download retains its original
+  // fields, revision data, numbering definitions and Word editing behavior.
+  const zip = await JSZip.loadAsync(blob);
+  const parse = async path => {
+    const file = zip.file(path);
+    if (!file) return null;
+    const doc = new DOMParser().parseFromString(await file.async("string"), "application/xml");
+    if (doc.querySelector("parsererror")) throw new Error("Struktur dokumen Word tidak valid.");
+    return doc;
+  };
+  const [doc, numbering] = await Promise.all([parse("word/document.xml"), parse("word/numbering.xml")]);
+  if (!doc || !numbering) return {file: blob, entries: []};
+  const next = wordListLabels(numbering.documentElement);
+  const entries = [];
+  const prefix = "\uE000" + Math.random().toString(36).slice(2) + ":";
+  for (const p of Array.from(doc.getElementsByTagNameNS(WORD_NS, "p"))) {
+    if (p.closest("del, moveFrom")) continue;
+    const props = Array.from(p.children).find(el => el.localName === "pPr");
+    if (!props) continue;
+    let item = next(props);
+    if (item) {
+      const hidden = props.getElementsByTagNameNS(WORD_NS, "vanish")[0];
+      if (hidden && !/^(0|false|off)$/.test(hidden.getAttributeNS(WORD_NS, "val")) &&
+          !paragraphText(p).trim() && !p.getElementsByTagNameNS(WORD_NS,"drawing").length) {
+        p.remove();
+        continue;
+      }
+      item.num.remove();
+    } else {
+      // A manually typed clause (e.g. 15.3) is already part of the text.
+      // Word also stores typed lists with numId=0 (automatic list disabled).
+      const indent = props.getElementsByTagNameNS(WORD_NS, "ind")[0];
+      const hanging = Number(indent?.getAttributeNS(WORD_NS, "hanging"));
+      const id = props.getElementsByTagNameNS(WORD_NS,"numId")[0]?.getAttributeNS(WORD_NS,"val");
+      if ((id && id !== "0") || (!hanging && id !== "0")) continue;
+      const first = textNodes(p)[0];
+      const match = first?.textContent.match(/^(\d+(?:\.\d+)+|[a-z]\.)(?:\s+|$)/i);
+      if (!match) continue;
+      item = {label: match[1], left: Number(indent.getAttributeNS(WORD_NS, "left")), hanging};
+      setNodeText(first, first.textContent.slice(match[0].length));
+    }
+    const run = doc.createElementNS(WORD_NS, "w:r");
+    const text = doc.createElementNS(WORD_NS, "w:t");
+    text.textContent = prefix + entries.length + "\uE001";
+    run.append(text);
+    props.after(run);
+    entries.push({label:item.label, left:item.left, hanging:item.hanging});
+  }
+  zip.file("word/document.xml", new XMLSerializer().serializeToString(doc));
+  return {file: await zip.generateAsync({type:"uint8array"}), entries, prefix};
+}
+
+function layoutWordPreview(root, {entries, prefix}) {
+  const style = document.createElement("style");
+  style.textContent = [
+    ":host{display:block;min-width:100%;width:max-content;color-scheme:light;background:#858585;color:black;font:11pt 'Times New Roman',serif;letter-spacing:normal;text-align:left}",
+    ".docx-wrapper{box-sizing:border-box;padding:16px!important;min-width:100%}",
+    ".docx-wrapper section.docx{flex:none;box-sizing:border-box}",
+    "section.docx article td{vertical-align:top}",
+    "section.docx table.word-bilingual{table-layout:fixed!important;width:100%!important;margin-left:0!important;border-collapse:collapse}",
+    "section.docx table.word-bilingual>tbody>tr>td,section.docx table.word-bilingual>tr>td{width:auto!important;padding-inline:5.4pt!important;box-sizing:border-box;vertical-align:top!important}",
+    "section.docx article p{hyphens:manual;overflow-wrap:anywhere}",
+    "section.docx p.word-clause{position:relative;text-indent:0!important;list-style:none!important;white-space:normal}",
+    "section.docx p.word-clause::before{content:none!important}",
+    "section.docx p.word-clause>.word-label{position:absolute;top:0;white-space:pre;text-align:left;letter-spacing:normal;word-spacing:normal;text-indent:0;font-weight:normal;font-style:normal;font-family:'Times New Roman',serif;line-height:inherit}",
+    "@media(max-width:600px){.docx-wrapper{padding:8px!important}}"
+  ].join("\n");
+  root.append(style);
+  if (!entries.length) return [];
+  // Some Word rows omit a narrow edge grid column (gridBefore/gridAfter).
+  // Browsers otherwise expand the fixed grid beyond the printable area.
+  for (const table of root.querySelectorAll("article table")) {
+    const rows = Array.from(table.rows);
+    const active = row => Array.from(row.cells).filter(c => c.querySelector("p"));
+    const bilingual = rows.filter(row => active(row).length === 2);
+    if (bilingual.length < 2 || bilingual.length < rows.length * 0.75 ||
+        rows.some(row => active(row).length > 2)) continue;
+    table.classList.add("word-bilingual");
+    table.querySelectorAll(":scope > colgroup").forEach(el => el.remove());
+    for (const row of rows) {
+      const cells = active(row);
+      if (!cells.length) continue;
+      for (const cell of Array.from(row.cells)) {
+        if (!cells.includes(cell) && !cell.textContent.trim() && !cell.children.length) cell.remove();
+      }
+      if (row.cells.length === cells.length) {
+        for (const cell of cells) cell.colSpan = cells.length === 1 ? 2 : 1;
+      }
+    }
+  }
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) if (walker.currentNode.data.startsWith(prefix)) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    const index = Number(node.data.slice(prefix.length, -1));
+    const item = entries[index];
+    const p = node.parentElement.closest("p");
+    if (!p || !item) throw new Error("Nomor paragraf tidak dapat ditampilkan.");
+    const marker = document.createElement("span");
+    marker.className = "word-label";
+    marker.textContent = item.label;
+    node.remove();
+    p.prepend(marker);
+    p.classList.add("word-clause");
+    // Word measures indents in twentieths of a point. Keep the entire label
+    // outside the justified text, even for two-digit article and clause numbers.
+    const main = /^\d+\.\s*\d+/.test(item.label);
+    const gap = Math.max(main ? 36 : 18, item.hanging/20, item.label.length * 5.5 + 4);
+    const left = main ? Math.max(36, item.left/20) : Math.max(gap, item.left/20);
+    p.style.setProperty("margin-left", left + "pt", "important");
+    marker.style.left = -Math.min(gap, left) + "pt";
+  }
+  // A bilingual table can put several clauses in the same row. Align
+  // corresponding labels without changing any text or renumbering either side.
+  const pairs = [], differences = [];
+  for (const row of root.querySelectorAll("article tr")) {
+    const cells = Array.from(row.cells).filter(td => td.querySelector(".word-label"));
+    if (cells.length !== 2) continue;
+    const [a,b] = cells.map(td => Array.from(td.querySelectorAll(".word-label")));
+    if (a.length !== b.length) continue;
+    const key = el => el.textContent.normalize("NFKC").replace(/\s/g,"");
+    // If the two language versions differ in the actual DOCX, report it
+    // outside the document instead of silently changing a legal reference.
+    a.forEach((el,i) => {
+      const x = key(el), y = key(b[i]);
+      if (x !== y && [x,y].every(s => /^\d+\.\d+$/.test(s))) differences.push(x + " / " + y);
+    });
+    pairs.push([a,b]);
+  }
+  const shifts = [];
+  for (const [a,b] of pairs) {
+    let offset = 0;
+    a.forEach((el,i) => {
+      const delta = el.getBoundingClientRect().top - b[i].getBoundingClientRect().top + offset;
+      if (Math.abs(delta) < 0.5) return;
+      const p = (delta > 0 ? b[i] : el).parentElement;
+      shifts.push([p, Math.abs(delta)]);
+      offset -= delta;
+    });
+  }
+  for (const [p, top] of shifts) {
+    p.style.paddingTop = top + "px";
+    p.querySelector(".word-label").style.top = top + "px";
+  }
+  return differences;
+}
+
+async function renderWordPreview(blob, host) {
+  const root = host.attachShadow({mode:"open"});
+  const prepared = await prepareWordPreview(blob);
+  const container = document.createElement("div");
+  root.append(container);
+  await window.docx.renderAsync(prepared.file, container, container, {
+    ignoreLastRenderedPageBreak:true, renderChanges:false, useBase64URL:true
+  });
+  return layoutWordPreview(root, prepared);
+}
+
+
+let historyPreviewVersion = 0;
 let currentHistoryPreview = null;
 window.previewHistory = async (id) => {
   const row = historyList.find(h => h.id === id);
@@ -1803,6 +2036,7 @@ window.previewHistory = async (id) => {
   const dialog = $("historyPreviewDialog");
   const content = $("historyPreviewContent");
   const status = $("historyPreviewStatus");
+  const version = ++historyPreviewVersion;
   currentHistoryPreview = null;
   $("historyPreviewTitle").textContent = `Pratinjau Kontrak — ${row.partner_name}`;
   $("historyPreviewDownload").disabled = true;
@@ -1813,15 +2047,33 @@ window.previewHistory = async (id) => {
   try {
     if (!window.docx?.renderAsync) throw new Error("Fitur pratinjau belum termuat. Muat ulang halaman lalu coba lagi.");
     const generated = await buildHistoryDocx(row);
+    if (version !== historyPreviewVersion || !dialog.open) return;
+    const host = document.createElement("div");
+    host.style.visibility = "hidden";
+    content.replaceChildren(host);
+    const differences = await renderWordPreview(generated.blob, host);
+    if (version !== historyPreviewVersion || !dialog.open) return;
+    host.style.visibility = "visible";
+    content.scrollTo(0, 0);
     currentHistoryPreview = generated;
-    await window.docx.renderAsync(generated.blob, content);
     status.textContent = row.agreement_no ? `No. Perjanjian ${row.agreement_no}` : "Pratinjau kontrak";
+    if (differences.length) {
+      status.textContent += " · Nomor berbeda di DOCX (" + differences.slice(0, 3).join(", ") + (differences.length > 3 ? ", …" : "") + ")";
+    }
     $("historyPreviewDownload").disabled = false;
   } catch (error) {
+    if (version !== historyPreviewVersion || !dialog.open) return;
+    content.replaceChildren();
     status.className = "notice error";
     status.textContent = "Pratinjau gagal: " + (error.message || error);
   }
 };
+$("historyPreviewDialog").addEventListener("close", () => {
+  if ($("historyPreviewDialog").open) return;
+  historyPreviewVersion++;
+  currentHistoryPreview = null;
+  $("historyPreviewContent").replaceChildren();
+});
 window.downloadHistory = async (id) => {
   const row = historyList.find(h => h.id === id);
   if (!row) return;
