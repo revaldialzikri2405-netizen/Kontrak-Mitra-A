@@ -803,7 +803,7 @@
                 <input id="partner_type_company" type="radio" name="partner_type" value="company">
                 <div>
                   <span class="radio-title">Badan usaha (PT / CV)</span>
-                  <span class="radio-desc">Menggunakan data badan usaha dan perwakilannya.</span>
+                  <span class="radio-desc">Nama badan usaha, alamat, perwakilan dan jabatan sesuai legalitas.</span>
                 </div>
               </label>
             </div>
@@ -844,6 +844,7 @@
             <div class="field hidden">
               <label for="partner_position_en">Jabatan dalam bahasa Inggris <span class="req">*</span></label>
               <input id="partner_position_en" name="partner_position_en" placeholder="Contoh: Director" disabled>
+              <small class="help">Terisi otomatis untuk jabatan umum. Periksa sebelum membuat kontrak.</small>
               <span class="help">Jabatan umum diterjemahkan otomatis. Sesuaikan jika perlu.</span>
             </div>
           </div>
@@ -1527,6 +1528,45 @@ const bRoles = new Map([
   ["kepala cabang","Branch Manager"],["penanggung jawab","Person in Charge"]
 ]);
 const englishRole = s => bRoles.get(String(s||"").trim().toLowerCase()) || "";
+const businessTypes = {
+  PT:["perseroan terbatas (PT)", "Limited Company (PT)"],
+  CV:["persekutuan komanditer (CV)", "Limited Partnership (CV)"]
+};
+function partyDetails(v) {
+  const prefix = /^(PT|CV)(?:\.|\s|$)/i.exec(String(v.partner_name || "").trim())?.[1].toUpperCase();
+  const correct = " Gunakan Muat ke Form untuk memperbaiki riwayat.";
+  if (v.partner_type !== "company") {
+    if (prefix) throw new Error("Nama mitra diawali "+prefix+". Pilih Badan usaha dan lengkapi perwakilan."+correct);
+    return null;
+  }
+  const kind=v.partner_entity_form;
+  if (!Object.hasOwn(businessTypes,kind) || (prefix && prefix!==kind))
+    throw new Error("Periksa kesesuaian nama dan bentuk PT/CV."+correct);
+  const [id,en]=businessTypes[kind];
+  const rep=String(v.partner_representative_name || "").trim();
+  const job=String(v.partner_representative_position || "").trim();
+  const role=String(v.partner_position_en || "").trim() || englishRole(job);
+  if ([rep,job,role,v.partner_address,v.partner_name].some(x=>!x || /^(?:-+|n\/a|null|undefined)$/i.test(x.trim())))
+    throw new Error("Lengkapi nama dan alamat badan usaha, nama perwakilan, serta jabatan Indonesia dan Inggris."+correct);
+  return {id,en,rep,job,role};
+}
+
+// The two legacy paragraphs contain fixed individual wording, even for companies.
+// Keep the numbered title, paragraph properties, signature table and run styles.
+function companyParagraph(nodes,text,v,party) {
+  const s=text.trim().replace(/\s+/g," ");
+  let result;
+  if (/^(?:An? Individual|A \[Individual)/i.test(s) && /represented by/i.test(s) && /THE SECOND PARTY/i.test(s)) {
+    result="A "+party.en+" with address "+v.partner_address+", in this case "+v.partner_name+" represented by "+party.rep+" as "+party.role+", hereinafter referred to as THE SECOND PARTY;";
+  } else if (/^(?:Perorangan dengan alamat|Suatu usaha \[perorangan)/i.test(s) && /diwakili oleh/i.test(s) && /PIHAK KEDUA/i.test(s)) {
+    result="Suatu usaha "+party.id+" yang beralamat di "+v.partner_address+", dalam hal ini bertindak untuk dan atas nama "+v.partner_name+" diwakili oleh "+party.rep+" selaku "+party.job+", untuk selanjutnya disebut PIHAK KEDUA;";
+  } else if (/^Owner\s*\/\s*Pemilik$/i.test(s)) {
+    result=party.role+"/"+party.job;
+  } else return false;
+  replaceSpan(nodes,0,text.length,result);
+  return true;
+}
+
 function closureAmount(raw) {
   const s = String(raw ?? "").trim().replace(/^rp\.?\s*/i,"").replace(/,(?:-|00)$/,"");
   if (!/^(?:\d+|\d{1,3}(?:[.,]\d{3})+)$/.test(s)) throw new Error("Isi denda penutupan outlet dalam rupiah di bagian Biaya.");
@@ -1537,12 +1577,8 @@ function closureAmount(raw) {
 function mitraBValues(v, map) {
   const old = v.custom_fields || {};
   const company = v.partner_type === "company";
-  const form = company ? v.partner_entity_form : "individual";
-  const types = {
-    individual:["perorangan","individual"],
-    PT:["perseroan terbatas (PT)","limited liability company (PT)"],
-    CV:["persekutuan komanditer (CV)","limited partnership (CV)"]
-  }[form];
+  const party=partyDetails(v);
+  const types = company ? businessTypes[v.partner_entity_form] : ["perorangan","individual"];
   const legacy = v.outlet_closure_idr == null;
   const title = company ? v.partner_representative_position : "Pemilik";
   const amount = closureAmount(v.outlet_closure_idr ?? old.PENALTY_OUTLET_CLOSURE);
@@ -1557,6 +1593,10 @@ function mitraBValues(v, map) {
     PENALTY_OUTLET_CLOSURE:moneyText(amount),
     PENALTY_OUTLET_CLOSURE_WORDS_ID:wordsId(amount),
     PENALTY_OUTLET_CLOSURE_WORDS_EN:wordsEn(amount)
+  });
+  if (party) Object.assign(map,{
+    PARTNER_ENTITY_TYPE_ID:party.id,PARTNER_ENTITY_TYPE_EN:party.en,
+    PARTNER_REPRESENTATIVE:party.rep,PARTNER_POSITION_ID:party.job,PARTNER_POSITION_EN:party.role
   });
   const fp = appSettings.first_party || {};
   const pen = appSettings.fixed_penalties || {};
@@ -1750,13 +1790,14 @@ function appendContactValueDynamic(p, v, contactIndexes) {
   return appendContactValueLegacy(p, String(value ?? ""), contactIndexes);
 }
 
-function replaceParagraphLegacy(p, v, signatureIndex, contactIndexes) {
+function replaceParagraphLegacy(p, v, signatureIndex, contactIndexes, party) {
   const nodes = textNodes(p);
   const text = nodes.map(n => n.textContent || "").join("");
   if (!text) return;
 
   const fp = appSettings.first_party;
   const pen = appSettings.fixed_penalties;
+  if (party && companyParagraph(nodes,text,v,party)) return;
   const partnerRepresentativeName = v.partner_type === "company" ? v.partner_representative_name : v.partner_name;
   const partnerEntityForm = v.partner_type === "company" ? v.partner_entity_form : "Perorangan";
   const contactLabel = text.trim().replace(/\s+/g, " ").toLowerCase();
@@ -1857,6 +1898,7 @@ function replaceParagraphLegacy(p, v, signatureIndex, contactIndexes) {
 }
 
 async function generateLegacyDocx(zip, v) {
+  const party=partyDetails(v);
   const parts = Object.keys(zip.files).filter(n => n === "word/document.xml" || /^word\/(header|footer)\d+\.xml$/.test(n));
   const signatureIndex = { value: 0 }, contactIndexes = {}, numberOverrides = [];
 
@@ -1896,7 +1938,7 @@ async function generateLegacyDocx(zip, v) {
         }
       }
     }
-    for (const p of doc.getElementsByTagNameNS(WORD_NS, "p")) replaceParagraphLegacy(p, v, signatureIndex, contactIndexes);
+    for (const p of doc.getElementsByTagNameNS(WORD_NS, "p")) replaceParagraphLegacy(p, v, signatureIndex, contactIndexes, party);
     zip.file(part, new XMLSerializer().serializeToString(doc));
   }
 
@@ -2561,12 +2603,13 @@ function updateMitraBForm() {
     el.disabled=!on; el.required=on;
     el.closest(".field").classList.toggle("hidden",!on);
   };
-  toggle("partner_position_en", enabled && company);
+  const legacyCompany=company && activeTemplate?.mode==="legacy";
+  toggle("partner_position_en", company && (enabled || legacyCompany));
   toggle("partner_description_en",enabled);
   toggle("outlet_closure_idr",enabled);
-  toggle("partner_nik",!enabled);
-  $("partner_name").closest(".field").classList.toggle("full",enabled);
-  $("partner_representative_position").closest(".field").classList.toggle("full",!enabled);
+  toggle("partner_nik",!enabled && !legacyCompany);
+  $("partner_name").closest(".field").classList.toggle("full",enabled || legacyCompany);
+  $("partner_representative_position").closest(".field").classList.toggle("full",!enabled && !legacyCompany);
   $("partner_description").closest(".field").classList.toggle("full",!enabled);
   $("descriptionTitle").textContent=enabled?"Uraian mitra (Indonesia)":"Uraian mitra setelah kode";
   $("partner_description").placeholder=enabled?"Contoh: Mitra B dengan kode PDG001B":"Dipakai pada 'is ...' & 'merupakan ...'";
@@ -2604,7 +2647,6 @@ function updateMitraBForm() {
   setPaymentFields();
 }
 function updateBDefaults(changed) {
-  if (!isMitraB(activeTemplate)) return;
   const auto=(id,value)=>{
     const el=$(id);
     if (changed===id) { delete el.dataset.auto; return; }
@@ -2613,12 +2655,13 @@ function updateBDefaults(changed) {
       el.dataset.auto=value;
     }
   };
-  const code=$("partner_code").value.trim();
-  auto("partner_description",code?"Mitra B dengan kode "+code:"");
-  auto("partner_description_en",code?"a Partner Outlet B with code "+code:"");
   const title=$("partner_representative_position").value.trim();
   if (changed==="partner_representative_position") $("partner_position_en").value="";
   auto("partner_position_en",englishRole(title));
+  if (!isMitraB(activeTemplate)) return;
+  const code=$("partner_code").value.trim();
+  auto("partner_description",code?"Mitra B dengan kode "+code:"");
+  auto("partner_description_en",code?"a Partner Outlet B with code "+code:"");
   const start=$("effective_start_date").value;
   let end="";
   if (start) {
@@ -2652,6 +2695,8 @@ window.loadHistoryIntoForm = (id) => {
   delete form.dataset.b;
   pickFormTemplate(row.template_id);
   const d = {...row.form_data};
+  $("partner_position_en").value="";
+  delete $("partner_position_en").dataset.auto;
   if (isMitraB(activeTemplate)) {
     const tags=d.custom_fields || {};
     try { d.outlet_closure_idr=closureAmount(d.outlet_closure_idr ?? tags.PENALTY_OUTLET_CLOSURE); }
@@ -2679,6 +2724,7 @@ window.loadHistoryIntoForm = (id) => {
     if (defaultPartnerType) defaultPartnerType.checked = true;
   }
   setPartnerTypeFields();
+  updateBDefaults();
   syncNoticeAddress();
   updateProgress();
   switchTab("tabForm");
@@ -2763,6 +2809,7 @@ function collectFormValues() {
     partner_entity_form: valueOf("partner_entity_form"),
     partner_representative_name: valueOf("partner_representative_name"),
     partner_representative_position: valueOf("partner_representative_position"),
+    partner_position_en: valueOf("partner_position_en"),
     partner_code: valueOf("partner_code"),
     partner_description: valueOf("partner_description"),
     operating_area: valueOf("operating_area"),
@@ -2782,14 +2829,15 @@ function collectFormValues() {
     effective_end_date: valueOf("effective_end_date"),
     custom_fields: {}
   };
+  if (activeTemplate?.mode==="legacy" || isMitraB(activeTemplate)) partyDetails(v);
   if (!v.agreement_no) throw new Error("Nomor perjanjian wajib diisi.");
   if (!["individual", "company"].includes(v.partner_type)) throw new Error("Pilih jenis mitra terlebih dahulu.");
   if (isMitraB(activeTemplate)) {
-    v.partner_position_en = valueOf("partner_position_en");
+
     v.partner_description_en = valueOf("partner_description_en");
     v.outlet_closure_idr = String(closureAmount(valueOf("outlet_closure_idr")));
   }
-  if (!isMitraB(activeTemplate) && !/^[0-9]{16}$/.test(v.partner_nik)) throw new Error(v.partner_type === "company" ? "NIK perwakilan harus tepat 16 digit angka." : "NIK mitra harus tepat 16 digit angka.");
+  if (!$("partner_nik").disabled && !/^[0-9]{16}$/.test(v.partner_nik)) throw new Error(v.partner_type === "company" ? "NIK perwakilan harus tepat 16 digit angka." : "NIK mitra harus tepat 16 digit angka.");
   if (v.partner_type === "company") {
     if (!["PT", "CV"].includes(v.partner_entity_form)) throw new Error("Pilih bentuk badan usaha PT atau CV.");
     if (!v.partner_representative_name) throw new Error("Nama perwakilan penandatangan wajib diisi.");
