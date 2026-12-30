@@ -776,7 +776,90 @@
       .history-grid tbody tr { padding:10px; }
     }
 
-  </style>
+  /* Emerald & gold */
+:root {
+ --bg:#031914; --surface:#0d2b24; --surface-solid:#0d2b24; --surface-2:#143c31;
+ --border:#24483f; --border-strong:#42675c; --input-bg:#07211c; --wash:#10533f;
+ --glow:#dbbe3420; --rim:#ffffff14; --shade:#00160f60; --haze:#259972;
+ --cta:linear-gradient(115deg,#004d3c,#00805b 55%,#004232); --gold:#ffdc51;
+}
+[data-theme=light] {
+ --bg:#eff8f3; --surface:white; --surface-solid:white; --surface-2:#f4faf7; --input-bg:#fcfefd;
+ --wash:#b2e9d3; --glow:#ffe87e59; --rim:white; --shade:#00452d17; --haze:#24c38e;
+}
+[data-theme=dark] :is(input,select,textarea){color-scheme:dark}
+.routes {background:radial-gradient(ellipse at 87% 15%,var(--glow),transparent 38%),radial-gradient(ellipse at 4% 25%,var(--wash),transparent 54%),radial-gradient(ellipse at 95% 104%,var(--wash),transparent 44%)}
+.routes svg{opacity:.47}
+.routes .trace{stroke:#eebe20}
+.topbar{box-shadow:inset 0 -1px var(--rim),0 6px 26px -15px var(--shade)}
+.brand-icon{box-shadow:0 4px 9px #00382726}
+#themeToggle{border-radius:50%;color:var(--accent);box-shadow:inset 0 1px var(--rim),0 3px 7px var(--shade)}
+#themeToggle svg,#togglePwBtn svg{width:19px;height:19px;display:block;flex:none}
+[data-theme=dark] #themeToggle{color:var(--gold)}
+.login-suite{width:min(936px,100%);display:grid;grid-template-columns:1fr 1.05fr;box-shadow:0 32px 70px -26px var(--shade),0 8px 24px var(--shade);border-radius:30px;overflow:hidden;background:var(--surface);border:1px solid var(--rim)}
+.atelier{position:relative;isolation:isolate;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 35% 28%,var(--haze),transparent 68%),linear-gradient(140deg,#00664b,#00261f)}
+.atelier:before{content:"";position:absolute;inset:0;background:radial-gradient(circle,#adffcc55 .8px,transparent 1px) 0 0/17px 17px;mask-image:linear-gradient(145deg,black,transparent 50%,black);z-index:-1}
+.atelier svg{display:block;width:100%;filter:drop-shadow(0 18px 13px #001c1866)}
+.login-card{align-self:center;max-width:none;border:0;border-radius:0;box-shadow:none;padding:clamp(28px,3.4vw,50px)}
+.login-card:before{content:none}
+.pass-chip{padding:0;border:none;background:none;letter-spacing:.14em}
+.pass-dot{background:#ffca23;box-shadow:0 0 0 4px var(--glow);margin:0 5px}
+.login-card h1{font-size:clamp(23px,2.1vw,29px);letter-spacing:-.045em}
+#loginForm{margin-top:23px}
+#loginForm input,#loginBtn{min-height:47px}
+#loginBtn{background:linear-gradient(110deg,#ffd039,#ffe679,#ffca20);background-size:145% 100%;color:#053b2b;border:1px solid #edbb20;box-shadow:inset 0 1px #fff9bd,0 3px #c3930d,0 9px 19px -8px #d5a50888}
+#loginBtn:hover{background-position:100% 0}
+#loginBtn:active{transform:translateY(2px);box-shadow:0 1px #b48909}
+#togglePwBtn{color:var(--text-soft)}
+.tab-panel>.card,.tabs .tab-btn:not(.active){background:linear-gradient(155deg,var(--surface),var(--surface) 70%,var(--surface-2));box-shadow:inset 0 1px var(--rim),0 2px 0 var(--border),0 11px 26px -10px var(--shade)}
+.tabs .tab-btn.active,button[type=submit],.btn-download{box-shadow:inset 0 1px 1px #99ffdb77,0 3px 0 #003f30,0 9px 20px -6px #00573959}
+.tabs .tab-btn.active svg{background:linear-gradient(135deg,#fff49a,#ffc128);color:#004334;box-shadow:inset 0 1px #fff8ba,0 2px #b58d15,0 4px 8px #003d2a44}
+.tabs .tab-btn.active:after{box-shadow:0 0 0 1px #ffdc5159,0 0 0 12px #ffffff0b,0 0 0 24px #ffffff0b}
+.card>h2:before{content:"";display:inline-block;vertical-align:-.08em;margin-right:.5em;width:5px;height:1em;border-radius:5px;background:linear-gradient(#ffe880,#efb409)}
+.progress-fill{background:linear-gradient(90deg,#008159,#1bc891 73%,#ffda3a)}
+.progress-box{background:linear-gradient(110deg,var(--mint),var(--surface-2));border:1px solid var(--border)}
+.field :is(input:not([type=radio],[type=checkbox]),select,textarea){box-shadow:inset 0 2px 4px #013d2810}
+.field :is(input,select,textarea):focus{outline:2px solid var(--accent);outline-offset:1px}
+@media(max-width:760px){
+ .login-suite{max-width:438px;grid-template-columns:minmax(0,1fr);border-radius:22px}
+ .atelier{height:clamp(105px,21svh,184px)}
+ .atelier svg{height:100%;width:auto;position:absolute}
+ .login-card{padding:22px clamp(17px,5vw,26px) 26px}
+ .login-card h1{font-size:21px}
+ .pass-chip{font-size:10px;margin-bottom:9px}
+ #loginForm{margin-top:15px}
+ .login-stage{padding:14px}
+}
+@media(max-width:720px){
+ .tabs .tab-btn.active svg{color:var(--gold);box-shadow:none}
+ .tabs .tab-btn.active{box-shadow:inset 0 1px #80ecc1a1,0 2px #004232,0 5px 12px var(--shade)}
+}
+@media(max-height:590px) and (max-width:760px){.atelier{display:none}}
+@media(prefers-reduced-motion:no-preference){
+ .drift{animation:levitate 4.8s ease-in-out 2}
+ .atelier use{animation:glint 2.3s ease-in-out 3}
+ .atelier use:last-child{animation-delay:.65s}
+ .login-suite,.tab-panel:not(.hidden){animation:reveal .35s ease-out}
+ #themeToggle svg{animation:turnLight .45s ease-out}
+ .tabs .tab-btn.active svg{animation:popIcon .4s ease-out}
+ body,.topbar,.login-card,.login-suite{transition:background-color .28s,color .2s}
+ @keyframes levitate{50%{transform:translateY(-9px)}}
+ @keyframes glint{50%{opacity:.2}}
+ @keyframes reveal{from{opacity:0;transform:translateY(8px)}}
+ @keyframes turnLight{from{transform:rotate(-65deg) scale(.65)}}
+ @keyframes popIcon{50%{transform:translateY(-2px) rotate(-7deg)}}
+}
+[data-theme=light]{--border:#d6e8df;--border-strong:#abc9bc}
+[data-theme=dark] .btn-danger{color:#ffa5af}
+.tabs .tab-btn:not(.active) svg{background:linear-gradient(145deg,var(--surface),var(--mint) 70%);box-shadow:inset 0 1px var(--rim),0 2px var(--border),0 5px 9px var(--shade)}
+@media(max-width:720px){.tabs .tab-btn:not(.active) svg{box-shadow:none}}
+@media(hover:hover){.tabs .tab-btn:not(.active):hover{border-color:var(--accent);box-shadow:0 3px var(--border),0 10px 18px var(--shade)}}
+@media(min-width:721px){
+ .tabs .tab-btn.active:after{content:none}
+ .tabs .tab-btn.active{background:radial-gradient(circle at right center,#ffffff12 0 32px,#ffdc5150 33px,transparent 34px 44px,#ffffff14 45px,transparent 46px),var(--cta)}
+}
+
+</style>
 </head>
 <body>
 <div class="routes" aria-hidden="true">
@@ -820,8 +903,47 @@
 
 <!-- LOGIN VIEW -->
 <section id="loginSection" class="login-stage">
-  <div class="login-card">
-    <div class="pass-chip"><span class="pass-dot"></span> INTERNAL ACCESS PASS</div>
+  <div class="login-suite"><div class="atelier" aria-hidden="true">
+<svg viewBox="0 0 460 440" fill="none">
+<defs>
+<linearGradient id="foil" x2=".84" y2="1"><stop stop-color="#fff8ad"/><stop offset=".32" stop-color="#ffc52d"/><stop offset=".52" stop-color="#ffea83"/><stop offset=".83" stop-color="#e39a09"/><stop offset="1" stop-color="#ffe577"/></linearGradient>
+<linearGradient id="jade" x2=".8" y2="1"><stop stop-color="#69ffce"/><stop offset=".29" stop-color="#05b982"/><stop offset=".75" stop-color="#00704f"/><stop offset="1" stop-color="#00372b"/></linearGradient>
+<linearGradient id="sheet" x2=".65" y2="1"><stop stop-color="white"/><stop offset=".6" stop-color="#f1fffa"/><stop offset="1" stop-color="#afdacd"/></linearGradient>
+<linearGradient id="ink"><stop stop-color="#002c28"/><stop offset=".35" stop-color="#008365"/><stop offset=".48" stop-color="#4cc6a7"/><stop offset=".58" stop-color="#005b45"/><stop offset="1" stop-color="#001f1a"/></linearGradient>
+<radialGradient id="pearl" cx=".32" cy=".23" r=".78"><stop stop-color="#ffffe3"/><stop offset=".35" stop-color="#ffdc50"/><stop offset="1" stop-color="#bd7200"/></radialGradient>
+<g id="star"><path fill="#fff5ac" d="M0-15Q1-1 13 0Q1 1 0 15Q-1 1-13 0Q-1-1 0-15"/></g>
+</defs>
+<g stroke="#bcffe2" opacity=".32" transform="rotate(-28 230 220)">
+<ellipse cx="230" cy="220" rx="274" ry="141"/><ellipse cx="230" cy="220" rx="252" ry="123" stroke-dasharray="3 7"/></g>
+<circle cx="65" cy="132" r="12" fill="url(#pearl)"/><circle cx="389" cy="324" r="8" fill="url(#pearl)"/>
+<g class="drift">
+<g transform="matrix(.94 -.26 .21 .88 77 113)">
+<rect y="19" width="242" height="302" rx="21" fill="#002a20" stroke="#1e9473"/>
+<rect y="12" width="242" height="302" rx="21" fill="url(#foil)"/>
+<rect width="242" height="307" rx="21" fill="url(#jade)" stroke="#74efbd" stroke-width="2"/>
+<rect x="16" y="11" width="210" height="275" rx="10" fill="#94beaf"/>
+<rect x="16" y="5" width="210" height="275" rx="10" fill="#fff" stroke="#9dc0af"/>
+<path d="M26-12H178L226 36V263Q226 273 216 273H26Q16 273 16 263V-2Q16-12 26-12" fill="url(#sheet)" stroke="white"/>
+<path d="M178-12L226 36V46L183 37Q175 35 176 24Z" fill="#105442" opacity=".18"/>
+<path d="M178-12L226 36H188Q178 36 178 26Z" fill="#b8e9d6" stroke="white"/>
+<path stroke="#00694e" stroke-width="13" stroke-linecap="round" d="M48 43H125"/>
+<path stroke="#8fb8a9" stroke-width="7" stroke-linecap="round" d="M46 75H192M46 95H170M46 115H192M46 135H115M46 155H149"/>
+<path stroke="#00654a" stroke-width="3" stroke-linecap="round" d="M42 228Q115 150 77 214T89 212Q108 191 99 213T119 216L138 215"/>
+<path stroke="#a6c6be" stroke-width="2" d="M39 241H135"/>
+<g transform="translate(189 207)">
+<path fill="#005b42" d="M-28 20L-43 79L-21 68L-6 83L4 27L23 79L36 61L56 62L33 9Z"/>
+<circle cy="6" r="47" fill="#995b08"/><circle r="47" fill="url(#foil)" stroke="#fff4ac" stroke-width="2"/>
+<circle r="37" fill="url(#jade)" stroke="#ad730d" stroke-width="2"/><circle r="31" stroke="#fff6ac" stroke-dasharray="1 4"/>
+<path d="M-16 0L-5 12L17-12" stroke="#fff6af" stroke-linecap="round" stroke-linejoin="round" stroke-width="8"/>
+</g></g>
+<g transform="translate(384 77) rotate(19)">
+<rect x="-12" width="24" height="183" rx="10" fill="url(#ink)" stroke="#64b79e"/>
+<path fill="url(#foil)" d="M-12 11H12V18H-12ZM-12 68H12V73H-12ZM-12 166H12V177H-12ZM-10 177H10L6 196L0 221L-6 196Z"/>
+<path d="M5 17V56M0 217V199" stroke="#ffec85" stroke-width="3" stroke-linecap="round"/></g></g>
+<use href="#star" x="311" y="48"/><use href="#star" x="83" y="332"/><use href="#star" x="405" y="234"/>
+</svg></div>
+<div class="login-card">
+    <div class="pass-chip"><span class="pass-dot"></span> AKSES INTERNAL</div>
     <h1>Masuk ke Workspace</h1>
     <p class="muted">Akses kontrak acuan terbaru, generator dwibahasa, dan riwayat dokumen tim.</p>
 
@@ -839,13 +961,13 @@
         <label for="loginPassword">Password</label>
         <div class="password-wrap">
           <input id="loginPassword" type="password" placeholder="••••••••" required autocomplete="current-password">
-          <button type="button" id="togglePwBtn" class="toggle-pw" aria-label="Lihat password">👁️</button>
+          <button type="button" id="togglePwBtn" class="toggle-pw" aria-label="Lihat password"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M2 12Q12-4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
         </div>
       </div>
       <button type="submit" id="loginBtn" style="width:100%;">Masuk Workspace →</button>
     </form>
   </div>
-</section>
+</div></section>
 
 <!-- APP VIEW -->
 <main id="appSection" class="hidden">
@@ -1357,14 +1479,21 @@ function dateId(d) { return `${d.getUTCDate()} ${MONTHS_ID[d.getUTCMonth()]} ${d
 // Theme switcher
 function applyTheme(theme) {
   document.documentElement.setAttribute("data-theme", theme);
-  $("themeToggle").textContent = theme === "dark" ? "☀️" : "🌙";
+  const toggle = $("themeToggle");
+  toggle.innerHTML = theme === "dark" ? '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M21 14A9.4 9.4 0 0 1 10 3a9.3 9.3 0 1 0 11 11Z"/></svg>';
+  toggle.title = theme === "dark" ? "Aktifkan mode siang" : "Aktifkan mode malam";
+  toggle.setAttribute("aria-label",toggle.title);
 }
-let savedTheme = "light";
-try { savedTheme = localStorage.getItem("kontrak_theme") || "light"; } catch {}
-applyTheme(savedTheme);
+const deviceTheme = matchMedia("(prefers-color-scheme: dark)");
+let savedTheme;
+try { savedTheme = localStorage.getItem("kontrak_theme"); } catch {}
+const syncTheme = () => applyTheme(savedTheme || (deviceTheme.matches ? "dark" : "light"));
+syncTheme();
+deviceTheme.addEventListener?.("change",syncTheme);
 $("themeToggle").addEventListener("click", () => {
   const cur = document.documentElement.getAttribute("data-theme");
   const theme = cur === "dark" ? "light" : "dark";
+  savedTheme = theme;
   applyTheme(theme);
   try { localStorage.setItem("kontrak_theme", theme); } catch {}
 });
@@ -1374,7 +1503,8 @@ $("togglePwBtn").addEventListener("click", () => {
   const pw = $("loginPassword");
   const isHidden = pw.type === "password";
   pw.type = isHidden ? "text" : "password";
-  $("togglePwBtn").textContent = isHidden ? "🙈" : "👁️";
+  $("togglePwBtn").innerHTML = isHidden ? '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M2 12Q12-4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/><path d="M3 3L21 21"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M2 12Q12-4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  $("togglePwBtn").setAttribute("aria-label",isHidden ? "Sembunyikan password" : "Lihat password");
 });
 
 // Dropzone file label
