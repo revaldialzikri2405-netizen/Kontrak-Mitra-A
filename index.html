@@ -1528,6 +1528,16 @@ const bRoles = new Map([
   ["kepala cabang","Branch Manager"],["penanggung jawab","Person in Charge"]
 ]);
 const englishRole = s => bRoles.get(String(s||"").trim().toLowerCase()) || "";
+const legacyRoles = new Map([
+  ["owner","Pemilik"],["director","Direktur"],["president director","Direktur Utama"],
+  ["operations director","Direktur Operasional"],["general partner","Sekutu Komplementer"],
+  ["managing partner","Sekutu Pengurus"],["commissioner","Komisaris"],["manager","Manajer"],
+  ["branch manager","Kepala Cabang"],["person in charge","Penanggung Jawab"]
+]);
+function roleId(title) {
+  const raw=String(title || "").trim();
+  return legacyRoles.get(raw.toLowerCase()) || raw;
+}
 const businessTypes = {
   PT:["perseroan terbatas (PT)", "Limited Company (PT)"],
   CV:["persekutuan komanditer (CV)", "Limited Partnership (CV)"]
@@ -1544,7 +1554,7 @@ function partyDetails(v) {
     throw new Error("Periksa kesesuaian nama dan bentuk PT/CV."+correct);
   const [id,en]=businessTypes[kind];
   const rep=String(v.partner_representative_name || "").trim();
-  const job=String(v.partner_representative_position || "").trim();
+  const job=roleId(v.partner_representative_position);
   const role=String(v.partner_position_en || "").trim() || englishRole(job);
   if ([rep,job,role,v.partner_address,v.partner_name].some(x=>!x || /^(?:-+|n\/a|null|undefined)$/i.test(x.trim())))
     throw new Error("Lengkapi nama dan alamat badan usaha, nama perwakilan, serta jabatan Indonesia dan Inggris."+correct);
@@ -2657,7 +2667,7 @@ function updateBDefaults(changed) {
   };
   const title=$("partner_representative_position").value.trim();
   if (changed==="partner_representative_position") $("partner_position_en").value="";
-  auto("partner_position_en",englishRole(title));
+  auto("partner_position_en",englishRole(roleId(title)));
   if (!isMitraB(activeTemplate)) return;
   const code=$("partner_code").value.trim();
   auto("partner_description",code?"Mitra B dengan kode "+code:"");
@@ -2695,6 +2705,7 @@ window.loadHistoryIntoForm = (id) => {
   delete form.dataset.b;
   pickFormTemplate(row.template_id);
   const d = {...row.form_data};
+  if (d.partner_type==="company") d.partner_representative_position=roleId(d.partner_representative_position);
   $("partner_position_en").value="";
   delete $("partner_position_en").dataset.auto;
   if (isMitraB(activeTemplate)) {
@@ -2808,7 +2819,7 @@ function collectFormValues() {
     partner_address: valueOf("partner_address"),
     partner_entity_form: valueOf("partner_entity_form"),
     partner_representative_name: valueOf("partner_representative_name"),
-    partner_representative_position: valueOf("partner_representative_position"),
+    partner_representative_position: roleId(valueOf("partner_representative_position")),
     partner_position_en: valueOf("partner_position_en"),
     partner_code: valueOf("partner_code"),
     partner_description: valueOf("partner_description"),
