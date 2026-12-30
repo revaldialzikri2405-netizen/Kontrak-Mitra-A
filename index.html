@@ -822,7 +822,7 @@
               <input id="partner_address" name="partner_address" placeholder="Alamat lengkap sesuai KTP" required>
             </div>
           </div>
-          <p id="bPerson" class="help hidden">Nama mitra juga digunakan sebagai penandatangan dengan jabatan Pemilik / Owner. Acuan B tidak mencantumkan NIK.</p>
+          <p id="bPerson" class="help hidden">Nama mitra juga digunakan sebagai penandatangan dengan jabatan Pemilik / Owner. Gunakan NIK sesuai KTP mitra.</p>
           <div id="partnerCompanyFields" class="grid hidden" style="margin-top:16px;">
             <div class="field">
               <label for="partner_entity_form">Bentuk badan usaha <span class="req">*</span></label>
@@ -1542,7 +1542,15 @@ const businessTypes = {
   PT:["perseroan terbatas (PT)", "Limited Company (PT)"],
   CV:["persekutuan komanditer (CV)", "Limited Partnership (CV)"]
 };
+function ktpIdentity(lang,nik) {
+  return lang==="EN" ? "holder of an Identity Card (KTP) with National Identification Number (NIK) "+nik
+    : "pemegang Kartu Tanda Penduduk (KTP) dengan Nomor Induk Kependudukan (NIK) "+nik;
+}
 function partyDetails(v) {
+  if (typeof v.partner_nik!=="string" || !/^[0-9]{16}$/.test(v.partner_nik)) {
+    const who=v.partner_type==="company"?"perwakilan":"mitra";
+    throw new Error("NIK "+who+" sesuai KTP wajib 16 digit. Untuk data lama, pilih Muat ke Form, lengkapi NIK lalu buat ulang kontrak.");
+  }
   const prefix = /^(PT|CV)(?:\.|\s|$)/i.exec(String(v.partner_name || "").trim())?.[1].toUpperCase();
   const correct = " Gunakan Muat ke Form untuk memperbaiki riwayat.";
   if (v.partner_type !== "company") {
@@ -1567,9 +1575,9 @@ function companyParagraph(nodes,text,v,party) {
   const s=text.trim().replace(/\s+/g," ");
   let result;
   if (/^(?:An? Individual|A \[Individual)/i.test(s) && /represented by/i.test(s) && /THE SECOND PARTY/i.test(s)) {
-    result="A "+party.en+" with address "+v.partner_address+", in this case "+v.partner_name+" represented by "+party.rep+" as "+party.role+", hereinafter referred to as THE SECOND PARTY;";
+    result="A "+party.en+" with address "+v.partner_address+", in this case "+v.partner_name+" represented by "+party.rep+" as "+party.role+", "+ktpIdentity("EN",v.partner_nik)+", hereinafter referred to as THE SECOND PARTY;";
   } else if (/^(?:Perorangan dengan alamat|Suatu usaha \[perorangan)/i.test(s) && /diwakili oleh/i.test(s) && /PIHAK KEDUA/i.test(s)) {
-    result="Suatu usaha "+party.id+" yang beralamat di "+v.partner_address+", dalam hal ini bertindak untuk dan atas nama "+v.partner_name+" diwakili oleh "+party.rep+" selaku "+party.job+", untuk selanjutnya disebut PIHAK KEDUA;";
+    result="Suatu usaha "+party.id+" yang beralamat di "+v.partner_address+", dalam hal ini bertindak untuk dan atas nama "+v.partner_name+" diwakili oleh "+party.rep+" selaku "+party.job+", "+ktpIdentity("ID",v.partner_nik)+", untuk selanjutnya disebut PIHAK KEDUA;";
   } else if (/^Owner\s*\/\s*Pemilik$/i.test(s)) {
     result=party.role+"/"+party.job;
   } else return false;
@@ -1695,6 +1703,13 @@ function prepareMitraBParagraph(p, b) {
     replace(/(Pursuant to a power of attorney granted by \{\{FIRST_PARTY_AUTHORIZER\}\}) her capacity as/i,
       "Pursuant to a power of attorney granted by {{FIRST_PARTY_AUTHORIZER}} in the capacity of");
   }
+  // Add the identity only to the bilingual party clauses, never the signature.
+  if (original.includes("{{PARTNER_ENTITY_TYPE_") && !original.includes("{{PARTNER_NIK}}")) {
+    for (const lang of ["EN","ID"]) {
+      const tag="{{PARTNER_POSITION_"+lang+"}}";
+      if (original.includes(tag)) replace(new RegExp("\\{\\{PARTNER_POSITION_"+lang+"\\}\\}"),tag+", "+ktpIdentity(lang,"{{PARTNER_NIK}}"));
+    }
+  }
   if (label==="Owner/Pemilik") replace(/Owner\/Pemilik/,"{{PARTNER_POSITION_EN}}/{{PARTNER_POSITION_ID}}");
   if (/^A \{\{PARTNER_ENTITY_TYPE_EN\}\}/.test(original.trim()) && b.individual) replace(/^A /,"An ");
   if (original.includes("{{OPERATING_AREA}}")) replace(/\{\{OPERATING_AREA\}\}\s*(?=\()/,"{{OPERATING_AREA}} ");
@@ -1749,7 +1764,7 @@ async function generateDynamicDocx(zip, v, template) {
     zip.file(part, new XMLSerializer().serializeToString(doc));
   }
   if (missingTags.size) throw new Error(`Ada tag belum memiliki nilai: ${[...missingTags].join(", ")}`);
-  if (b && (b.count!==12 || ![...mitraBTags,"PARTNER_NAME","OPERATING_AREA","AGREEMENT_NO","MATERIAL_FEE","DEPOSIT_FEE","BRANDING_FEE","START_DATE_ID","END_DATE_ID","START_DATE_EN","END_DATE_EN"].every(key=>b.seen.has(key)))) {
+  if (b && (b.count!==12 || ![...mitraBTags,"PARTNER_NIK","PARTNER_NAME","OPERATING_AREA","AGREEMENT_NO","MATERIAL_FEE","DEPOSIT_FEE","BRANDING_FEE","START_DATE_ID","END_DATE_ID","START_DATE_EN","END_DATE_EN"].every(key=>b.seen.has(key)))) {
     throw new Error("Acuan Mitra B tidak lengkap. Periksa identitas, biaya, periode, dan kedua kontak pada Pasal 11.");
   }
 }
@@ -1831,6 +1846,10 @@ function replaceParagraphLegacy(p, v, signatureIndex, contactIndexes, party) {
   const add = (pattern, value, flags = "gi") => { for (const m of text.matchAll(new RegExp(pattern, flags))) repls.push([m.index, m.index + m[0].length, value]); };
   const seq = (pattern, vals) => { const ms = [...text.matchAll(new RegExp(pattern, "gi"))]; if (ms.length === vals.length) ms.forEach((m, i) => repls.push([m.index, m.index + m[0].length, vals[i]])); };
 
+  if (text.includes("[NIK Mitra]")) {
+    add("Identity Card(?= with National Identification Number)", "Identity Card (KTP)");
+    add("Kartu Tanda Penduduk(?= dengan Nomor Induk Kependudukan)", "Kartu Tanda Penduduk (KTP)");
+  }
   const fullPayment = v.deposit_payment_option === "full";
   if (low.includes("the payment of deposit fee may be made under a staged payment scheme or by installments.")) add("The payment of Deposit Fee may be made under a staged payment scheme or by installments\\.", fullPayment ? "The Deposit Fee shall be paid in full in a single payment prior to the commencement of operational activities." : "The Deposit Fee shall be paid through monthly deductions from the SECOND PARTY's JFS account.");
   if (low.includes("pembayaran biaya deposit dapat dilaksanakan dengan skema pembayaran bertahap atau angsuran.")) add("Pembayaran biaya deposit dapat dilaksanakan dengan skema pembayaran bertahap atau angsuran\\.", fullPayment ? "Biaya deposit wajib dibayar lunas sekaligus sebelum dimulainya pelaksanaan operasional." : "Biaya deposit wajib dibayar melalui pemotongan bulanan dari akun JFS PIHAK KEDUA.");
@@ -2617,8 +2636,7 @@ function updateMitraBForm() {
   toggle("partner_position_en", company && (enabled || legacyCompany));
   toggle("partner_description_en",enabled);
   toggle("outlet_closure_idr",enabled);
-  toggle("partner_nik",!enabled && !legacyCompany);
-  $("partner_name").closest(".field").classList.toggle("full",enabled || legacyCompany);
+  toggle("partner_nik",true);
   $("partner_representative_position").closest(".field").classList.toggle("full",!enabled && !legacyCompany);
   $("partner_description").closest(".field").classList.toggle("full",!enabled);
   $("descriptionTitle").textContent=enabled?"Uraian mitra (Indonesia)":"Uraian mitra setelah kode";
@@ -2768,7 +2786,7 @@ function setPartnerTypeFields() {
   }
   updateMitraBForm();
   $("partnerNameLabelText").textContent = isCompany ? "Nama PT / CV sesuai legalitas" : "Nama mitra sesuai KTP";
-  $("partnerNikLabelText").textContent = isCompany ? "NIK perwakilan (16 digit)" : "NIK sesuai KTP (16 digit)";
+  $("partnerNikLabelText").textContent = isCompany ? "NIK perwakilan sesuai KTP (16 digit)" : "NIK sesuai KTP (16 digit)";
   $("partnerAddressLabelText").textContent = isCompany ? "Alamat badan usaha sesuai legalitas" : "Alamat lengkap sesuai KTP";
   $("partner_name").placeholder = isCompany ? "Nama lengkap PT / CV sesuai legalitas" : "Nama lengkap sesuai KTP";
   $("partner_nik").placeholder = isCompany ? "NIK perwakilan 16 digit" : "1371xxxxxxxxxxxx";
@@ -2848,7 +2866,7 @@ function collectFormValues() {
     v.partner_description_en = valueOf("partner_description_en");
     v.outlet_closure_idr = String(closureAmount(valueOf("outlet_closure_idr")));
   }
-  if (!$("partner_nik").disabled && !/^[0-9]{16}$/.test(v.partner_nik)) throw new Error(v.partner_type === "company" ? "NIK perwakilan harus tepat 16 digit angka." : "NIK mitra harus tepat 16 digit angka.");
+  if (!/^[0-9]{16}$/.test(v.partner_nik)) throw new Error(v.partner_type === "company" ? "NIK perwakilan harus tepat 16 digit angka." : "NIK mitra harus tepat 16 digit angka.");
   if (v.partner_type === "company") {
     if (!["PT", "CV"].includes(v.partner_entity_form)) throw new Error("Pilih bentuk badan usaha PT atau CV.");
     if (!v.partner_representative_name) throw new Error("Nama perwakilan penandatangan wajib diisi.");
