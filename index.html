@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id" data-theme="dark">
+<html lang="id" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -593,9 +593,101 @@
       .history-left .history-sub { display:inline-block; margin-left:8px; }
     }
 
+    /* Cargo routes and workspace controls */
+    :root {
+      --bg:#071e19; --surface:#102c25; --surface-solid:#102c25; --surface-2:#173b32;
+      --input-bg:#0b231e; --text:#effbf6; --text-soft:#aac7bc;
+      --accent:#58e2ac; --accent-2:#77dfbf; --info-bg:#163e32;
+      --mint:#204c3e; --wash:#124837; --line:#47cf97;
+      --cta:linear-gradient(114deg,#005541,#007954 58%,#006243);
+    }
+    [data-theme="light"] {
+      --bg:#f4fbf7; --surface:#fff; --surface-solid:#fff; --input-bg:#fff; --surface-2:#f4faf7; --text:#102f27; --text-soft:#516b61;
+      --accent:#00734f; --accent-2:#006a50; --mint:#e1f6eb; --wash:#bcefd6; --line:#169767;
+      --border:#dceae3; --border-strong:#bfd5cb; --info-bg:#effaf4;
+      --shadow:0 14px 36px -14px #104f3826,0 2px 5px #185e4005;
+    }
+    body { background-image:none; isolation:isolate; }
+    .routes { position:fixed; inset:0; z-index:-1; pointer-events:none; overflow:hidden;
+      color:var(--line); background:radial-gradient(ellipse 55% 70% at 0 15%,var(--wash),transparent),
+      radial-gradient(ellipse 54% 78% at 100% 96%,var(--wash),transparent); }
+    .routes svg { width:100%; height:100%; display:block; }
+    .routes .trace { stroke-dasharray:4 96; stroke-linecap:round; animation:dispatch 6s ease-in-out both; }
+    @keyframes dispatch { from{stroke-dashoffset:6} to{stroke-dashoffset:-101} }
+    .topbar { background:color-mix(in srgb,var(--surface) 94%,transparent); box-shadow:0 2px 15px #064b3008; }
+    .login-card::before { background:linear-gradient(90deg,#00563f,#0baf72,#90eac0); height:4px; }
+    .card,.login-card { backdrop-filter:none; }
+    .tabs { display:grid; grid-template-columns:1fr 1fr 1.32fr .88fr; gap:12px; padding:0; border:0; background:none; backdrop-filter:none; }
+    .tabs .tab-btn {
+      position:relative; overflow:hidden; isolation:isolate; justify-content:flex-start; text-align:left;
+      padding:13px 16px; gap:12px; border:1px solid var(--border); border-radius:16px;
+      background:var(--surface); color:var(--text); font-weight:700; min-height:68px;
+      box-shadow:0 4px 14px #034c3010; transition:transform .2s,box-shadow .2s,border-color .2s;
+    }
+    .tab-btn svg { flex:none; width:38px; height:38px; padding:9px; color:var(--accent);
+      border-radius:12px; background:var(--mint); transition:transform .25s; }
+    button[type=submit], .btn-download, .tabs .tab-btn.active {
+      background:var(--cta); color:white; border-color:#006848; box-shadow:0 6px 14px -6px #00674065;
+      background-size:145% 100%; transition:background-position .35s,transform .18s,box-shadow .18s;
+    }
+    .tabs .tab-btn.active svg { background:#ffffff26; color:white; }
+    .tabs .tab-btn.active::after { content:""; position:absolute; width:170px; height:170px; right:-125px; top:-30px;
+      border-radius:50%; box-shadow:0 0 0 10px #ffffff0c,0 0 0 20px #ffffff0b,0 0 0 30px #ffffff0a;
+      background:#ffffff0d; z-index:-1; animation:arrive .38s ease-out; }
+    @keyframes arrive { from{transform:translateX(28px);opacity:0} }
+    .btn-secondary,.icon-btn { color:var(--accent-2); background:var(--surface); box-shadow:none; }
+    .history-tools .btn-download { box-shadow:none; }
+    :is(button,.btn):focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+    @media (hover:hover) {
+      .tabs .tab-btn:hover:not(.active),.btn-secondary:hover,.icon-btn:hover {
+        color:var(--accent); background:var(--surface-2); border-color:var(--accent); filter:none;
+      }
+      .tabs .tab-btn:hover { transform:translateY(-2px); box-shadow:0 9px 18px -7px #03634044; }
+      .tabs .tab-btn:hover svg { transform:scale(1.08); }
+      button[type=submit]:enabled:hover,.btn-download:not(:disabled):hover,.tabs .tab-btn.active:hover { background-position:100% 50%; filter:none; }
+    }
+    .tabs .tab-btn:active,button[type=submit]:enabled:active,.btn-download:active { transform:scale(.98); }
+    @media(max-width:900px) {
+      .tabs { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+      .tabs .tab-btn { padding:10px; min-height:54px; gap:8px; font-size:13px; }
+    }
+    @media(max-width:520px) {
+      .tabs .tab-btn { padding:9px 7px; font-size:12px; gap:6px; border-radius:12px; }
+      .tab-btn svg { width:29px; height:29px; padding:6px; border-radius:9px; }
+      .routes svg { opacity:.5; width:180%; }
+      .topbar { padding:10px 14px; gap:8px; }
+      .top-right,.user-bar { gap:6px; max-width:100%; flex-wrap:wrap; }
+      .badge,.user-pill { white-space:normal; overflow-wrap:anywhere; line-height:1.4; }
+    }
+    @media(prefers-reduced-motion:reduce) {
+      .routes .trace { display:none; }
+      *,*::before,*::after { animation:none!important; transition:none!important; }
+      button:not(.toggle-pw),.btn,.tab-btn svg { transform:none!important; }
+    }
+
   </style>
 </head>
 <body>
+<div class="routes" aria-hidden="true">
+  <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor">
+    <defs>
+      <path id="cargo-curve" pathLength="100" d="M-100 847 C345 555 -196 416 133 240 S550 187 706 -90"/>
+      <g id="cargo-side">
+        <g opacity=".15">
+          <use href="#cargo-curve" x="-58"/><use href="#cargo-curve" x="-43"/>
+          <use href="#cargo-curve" x="-30"/><use href="#cargo-curve" x="-19"/>
+          <use href="#cargo-curve" x="-10"/><use href="#cargo-curve" x="34"/>
+          <use href="#cargo-curve" x="63"/><use href="#cargo-curve" x="104"/>
+        </g>
+        <use href="#cargo-curve" stroke-dasharray=".35 .45" opacity=".46" stroke-width="1.6"/>
+        <use href="#cargo-curve" class="trace" stroke-width="2.5" opacity=".6"/>
+        <circle cx="133" cy="240" r="14" opacity=".26"/>
+        <circle cx="133" cy="240" r="6" fill="currentColor" opacity=".6"/>
+      </g>
+    </defs>
+    <use href="#cargo-side"/><use href="#cargo-side" transform="translate(1440 900) rotate(180)"/>
+  </svg>
+</div>
 
 <header class="topbar">
   <div class="brand">
@@ -647,10 +739,10 @@
 <!-- APP VIEW -->
 <main id="appSection" class="hidden">
   <nav class="tabs" aria-label="Menu Utama">
-    <button type="button" class="tab-btn active" data-tab="tabForm">⚡ Buat Kontrak</button>
-    <button type="button" class="tab-btn" data-tab="tabTemplates">📂 Kontrak Acuan</button>
-    <button type="button" class="tab-btn" data-tab="tabSettings">⚙️ Pihak Pertama &amp; Denda</button>
-    <button type="button" class="tab-btn" data-tab="tabHistory">🗂️ Riwayat</button>
+    <button type="button" class="tab-btn active" data-tab="tabForm" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7 M17 3l4 4-10 10-5 1 1-5z M15 5l4 4"/></svg>Buat Kontrak</button>
+    <button type="button" class="tab-btn" data-tab="tabTemplates" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5a1 1 0 0 1 1-1h6l3 3h7a1 1 0 0 1 1 1v2 M2 10h20l-2 10H4z"/></svg>Kontrak Acuan</button>
+    <button type="button" class="tab-btn" data-tab="tabSettings" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h3m4 0h9M4 12h9m4 0h3M4 18h4m4 0h8 M11 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M17 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M12 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Pihak Pertama &amp; Denda</button>
+    <button type="button" class="tab-btn" data-tab="tabHistory" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v5h5M3.5 10A9 9 0 1 1 4 16 M12 7v5l3.5 2"/></svg>Riwayat</button>
   </nav>
 
   <!-- TAB 1: FORM KONTRAK -->
@@ -883,9 +975,9 @@
         </fieldset>
 
         <div class="actions">
-          <button id="generateButton" type="submit">⚡ Buat &amp; Simpan Kontrak DOCX</button>
+          <button id="generateButton" type="submit">Buat &amp; Simpan Kontrak DOCX</button>
           <button id="clearButton" type="button" class="btn-secondary">Reset Form</button>
-          <a id="downloadLink" class="btn btn-download hidden" href="#" download>⬇️ Unduh Kontrak DOCX</a>
+          <a id="downloadLink" class="btn btn-download hidden" href="#" download>Unduh Kontrak DOCX</a>
         </div>
       </form>
     </div>
@@ -913,7 +1005,7 @@
           </div>
         </div>
         <div class="actions">
-          <button type="submit" id="uploadTplBtn">☁️ Submit sebagai Acuan Aktif</button>
+          <button type="submit" id="uploadTplBtn">Submit sebagai Acuan Aktif</button>
         </div>
       </form>
     </div>
@@ -973,7 +1065,7 @@
           </div>
         </fieldset>
         <div class="actions">
-          <button type="submit" id="saveSettingsBtn">💾 Simpan ke Cloud</button>
+          <button type="submit" id="saveSettingsBtn">Simpan ke Cloud</button>
         </div>
       </form>
     </div>
@@ -1154,8 +1246,8 @@ function applyTheme(theme) {
   document.documentElement.setAttribute("data-theme", theme);
   $("themeToggle").textContent = theme === "dark" ? "☀️" : "🌙";
 }
-let savedTheme = "dark";
-try { savedTheme = localStorage.getItem("kontrak_theme") || "dark"; } catch {}
+let savedTheme = "light";
+try { savedTheme = localStorage.getItem("kontrak_theme") || "light"; } catch {}
 applyTheme(savedTheme);
 $("themeToggle").addEventListener("click", () => {
   const cur = document.documentElement.getAttribute("data-theme");
@@ -2778,7 +2870,7 @@ form.addEventListener("submit", async (e) => {
     $("status").scrollIntoView({block:"center"});
   } finally {
     $("formTemplate").disabled = false;
-    btn.disabled = false; btn.textContent = "⚡ Buat & Simpan Kontrak DOCX";
+    btn.disabled = false; btn.textContent = "Buat & Simpan Kontrak DOCX";
   }
 });
 
@@ -2818,7 +2910,7 @@ $("uploadTemplateForm").addEventListener("submit", async (e) => {
     box.textContent = "Gagal upload template: " + (err.message || err);
     box.classList.remove("hidden");
   } finally {
-    btn.disabled = false; btn.textContent = "☁️ Submit sebagai Acuan Aktif";
+    btn.disabled = false; btn.textContent = "Submit sebagai Acuan Aktif";
   }
 });
 
@@ -2862,7 +2954,7 @@ $("settingsForm").addEventListener("submit", async (e) => {
 // =====================================================================
 function switchTab(tabId) {
   if (tabId === "tabHistory") refreshHistoryDay();
-  document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabId));
+  document.querySelectorAll(".tab-btn").forEach(b => { const selected=b.dataset.tab===tabId; b.classList.toggle("active",selected); b.setAttribute("aria-pressed",String(selected)); });
   document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("hidden", p.id !== tabId));
 }
 document.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
