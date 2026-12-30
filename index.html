@@ -534,6 +534,65 @@
       .tabs { width: 100%; }
       .tab-btn { flex: 1 1 auto; text-align: center; }
     }
+    /* Contract history */
+    #tabHistory .card { container-type:inline-size; }
+    .history-filter { display:flex; gap:12px; align-items:center; margin:18px 0 16px; }
+    .history-filter input { flex:1; min-width:0; max-width:400px; }
+    .history-filter select { width:228px; margin-left:auto; }
+    .history-filter :is(input,select) { margin-top:0; font-size:13px; min-height:42px; }
+    #historyAsOf { font-weight:700; color:var(--text); white-space:nowrap; }
+    .history-grid { table-layout:fixed; font-size:13px; line-height:1.5; font-variant-numeric:tabular-nums; }
+    .history-grid :is(th,td) { padding:13px 11px; }
+    .history-grid th { font-size:11px; }
+    .history-grid th:first-child, .history-grid td:first-child { padding-left:16px; }
+    .history-grid th:nth-child(1) { width:17%; }
+    .history-grid th:nth-child(2) { width:25%; }
+    .history-grid th:nth-child(3) { width:19%; }
+    .history-grid th:nth-child(4) { width:17%; }
+    .history-grid th:nth-child(5) { width:22%; }
+    .history-partner, .history-ref { overflow-wrap:anywhere; }
+    .history-partner strong { font-size:13.5px; }
+    .history-ref code { white-space:normal; overflow-wrap:anywhere; font-size:12px; line-height:1.6; }
+    .history-sub { display:block; color:var(--text-soft); font-size:11.5px; margin-top:5px; }
+    .history-partner .history-sub { font:500 12px var(--font-mono); }
+    .history-period div { display:grid; grid-template-columns:auto 1fr; gap:5px 10px; align-items:baseline; }
+    .history-period span { color:var(--text-soft); font-size:11.5px; margin:0; }
+    .history-period time { white-space:nowrap; font-size:12.5px; font-weight:600; }
+    .history-pill { display:inline-flex; align-items:center; gap:6px; padding:5px 9px; font-size:12px; line-height:1.4; font-weight:700; border-radius:9px; color:var(--status-color,var(--text-soft)); background:color-mix(in srgb,currentColor 10%, transparent); }
+    .history-pill::before { content:""; flex:0 0 6px; height:6px; border-radius:50%; background:currentColor; }
+    .history-pill.active { --status-color:#6ee7b7; }
+    .history-pill.soon { --status-color:#fcd34d; }
+    .history-pill.urgent { --status-color:#fda4af; }
+    .history-pill.upcoming { --status-color:#7dd3fc; }
+    [data-theme="light"] .history-pill.active { --status-color:#047857; }
+    [data-theme="light"] .history-pill.soon { --status-color:#92400e; }
+    [data-theme="light"] .history-pill.urgent { --status-color:#be123c; }
+    [data-theme="light"] .history-pill.upcoming { --status-color:#0369a1; }
+    .history-tools div { display:grid; grid-template-columns:1.3fr 1fr; gap:6px; }
+    .history-tools .btn-sm { margin:0; min-width:0; padding:5px 4px; font-size:11.5px; box-shadow:none; white-space:nowrap; }
+    .history-empty td { text-align:center; padding:28px 12px; }
+    @container (max-width:900px) {
+      #tabHistory .table-wrap { border:none; overflow:visible; }
+      .history-grid, .history-grid tbody { display:block; }
+      .history-grid thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+      .history-grid tbody tr { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; border:1px solid var(--border); border-radius:12px; padding:15px; margin-top:12px; }
+      .history-grid tbody td, .history-grid tbody td:first-child { display:block; border:0; padding:0; }
+      .history-grid .history-tools, .history-empty td { grid-column:1/-1; }
+      .history-tools div { grid-template-columns:repeat(4,1fr); border-top:1px solid var(--border); padding-top:12px; }
+      .history-tools .btn-sm { min-height:36px; }
+      .history-left, .history-ref { text-align:right; }
+      .history-period div { width:max-content; }
+    }
+    @container (max-width:510px) {
+      .history-filter { align-items:stretch; flex-direction:column; gap:8px; }
+      .history-filter :is(input,select) { width:100%; max-width:none; }
+      .history-grid tbody tr { grid-template-columns:1fr; gap:10px; }
+      .history-left, .history-ref { text-align:left; }
+      .history-period div { grid-template-columns:1fr 1fr; grid-auto-flow:column; grid-template-rows:auto auto; gap:1px 8px; width:100%; }
+      .history-tools div { grid-template-columns:1fr 1fr; }
+      .history-left .history-sub { display:inline-block; margin-left:8px; }
+    }
+
   </style>
 </head>
 <body>
@@ -924,14 +983,21 @@
   <section id="tabHistory" class="tab-panel hidden">
     <div class="card">
       <h2>Riwayat Kontrak</h2>
-      <p class="muted">Klik <strong>Muat ke Form</strong> untuk merevisi typo atau bikin ulang tanpa ngetik dari nol.</p>
-      <div class="field" style="max-width:360px; margin-bottom:16px;">
-        <input id="historySearch" placeholder="🔍 Cari nama mitra, nomor kontrak, atau kode...">
+      <p class="muted">Sisa waktu dihitung sampai tanggal akhir kontrak per <span id="historyAsOf">hari ini</span>.</p>
+      <div class="history-filter">
+        <input type="search" id="historySearch" aria-label="Cari kontrak" placeholder="Cari nama mitra, nomor kontrak, atau kode…">
+        <select id="historyPeriodFilter" aria-label="Filter masa berlaku">
+          <option value="all">Semua kontrak</option>
+          <option value="week">Berakhir dalam 7 hari</option>
+          <option value="month">Berakhir dalam 30 hari</option>
+          <option value="expired">Sudah berakhir</option>
+          <option value="future">Belum mulai</option>
+        </select>
       </div>
       <div class="table-wrap">
-        <table>
+        <table class="history-grid" aria-label="Riwayat dan masa berlaku kontrak">
           <thead>
-            <tr><th>Tanggal</th><th>No. Perjanjian</th><th>Nama Mitra</th><th>Kode</th><th>Aksi</th></tr>
+            <tr><th scope="col">Mitra &amp; kode</th><th scope="col">No. Perjanjian</th><th scope="col">Masa berlaku</th><th scope="col">Sisa waktu</th><th scope="col">Aksi</th></tr>
           </thead>
           <tbody id="historyTableBody">
             <tr><td colspan="5" class="muted">Memuat riwayat...</td></tr>
@@ -1857,28 +1923,117 @@ function renderTemplatesTable() {
   }).join("");
 }
 
-function renderHistoryTable(filter = "") {
-  const tbody = $("historyTableBody");
-  const q = filter.trim().toLowerCase();
-  const rows = historyList.filter(h => !q || `${h.agreement_no} ${h.partner_name} ${h.partner_code}`.toLowerCase().includes(q));
-  if (!rows.length) {
-    tbody.innerHTML = `<tr><td colspan="5" class="muted">Belum ada riwayat kontrak.</td></tr>`;
-    return;
-  }
-  tbody.innerHTML = rows.map(h => `
-    <tr>
-      <td>${esc(new Date(h.created_at).toLocaleString("id-ID"))}</td>
-      <td><code>${esc(h.agreement_no)}</code></td>
-      <td><strong>${esc(h.partner_name)}</strong></td>
-      <td>${esc(h.partner_code)}</td>
-      <td>
-        <button type="button" class="btn-sm btn-secondary" onclick="previewHistory('${h.id}')">Pratinjau</button>
-        <button type="button" class="btn-sm btn-download" onclick="downloadHistory('${h.id}')">Unduh</button>
-        <button type="button" class="btn-sm btn-secondary" onclick="loadHistoryIntoForm('${h.id}')">Muat ke Form</button>
-        <button type="button" class="btn-sm btn-danger" onclick="deleteHistory('${h.id}')">Hapus</button>
-      </td>
-    </tr>`).join("");
+// The DOCX uses date-only form values. Compare calendar days, not elapsed
+// hours or created_at. A contract ending today has zero days left.
+const DAY_MS = 86400000;
+const historyZone = "Asia/Jakarta";
+const wibDate = new Intl.DateTimeFormat("en-CA", {
+  timeZone:historyZone, year:"numeric", month:"2-digit", day:"2-digit"
+});
+const periodDate = new Intl.DateTimeFormat("id-ID", {
+  timeZone:"UTC", day:"2-digit", month:"short", year:"numeric"
+});
+const createdDate = new Intl.DateTimeFormat("id-ID", {
+  timeZone:historyZone, day:"2-digit", month:"short", year:"numeric",
+  hour:"2-digit", minute:"2-digit", second:"2-digit", hourCycle:"h23"
+});
+function wibDay(now = new Date()) {
+  const parts = Object.fromEntries(wibDate.formatToParts(now).map(p=>[p.type,p.value]));
+  return Date.UTC(+parts.year, +parts.month-1, +parts.day) / DAY_MS;
 }
+function contractDay(raw) {
+  if (typeof raw !== "string" || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(raw)) return null;
+  const ms = Date.parse(raw+"T00:00:00Z");
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0,10)===raw ? ms/DAY_MS : null;
+}
+function historyPeriod(data, today) {
+  const start=contractDay(data?.effective_start_date);
+  const end=contractDay(data?.effective_end_date);
+  const invalidRange=start!==null && end!==null && end<=start;
+  const period={start,end,days:null,future:false,tone:"unknown",label:"Tanggal belum lengkap",detail:""};
+  if (invalidRange || (start===null && data?.effective_start_date) || (end===null && data?.effective_end_date)) {
+    period.label="Periksa tanggal";
+    return period;
+  }
+  if (end===null) return period;
+  const days=end-today;
+  period.days=days;
+  period.future=start!==null && start>today;
+  if (start===null) period.detail="Tanggal mulai kosong";
+  if (period.future) period.detail="Mulai "+(start-today)+" hari lagi";
+  if (days<0) {
+    period.label="Sudah berakhir";
+    period.detail=Math.abs(days)+" hari lalu";
+    period.tone="expired";
+  } else if (days===0) {
+    period.label="Berakhir hari ini";
+    period.tone="urgent";
+  } else {
+    period.label=days+" hari lagi";
+    period.tone=days<=7?"urgent":days<=30?"soon":period.future?"upcoming":"active";
+  }
+  return period;
+}
+function matchesPeriod(p, filter) {
+  switch (filter) {
+    case "week": return p.days!==null && p.days>=0 && p.days<=7;
+    case "month": return p.days!==null && p.days>=0 && p.days<=30;
+    case "expired": return p.days!==null && p.days<0;
+    case "future": return p.future;
+    default: return true;
+  }
+}
+function historyDate(day) {
+  if (day===null) return '<span class="history-sub">—</span>';
+  const date=new Date(day*DAY_MS);
+  return '<time datetime="'+date.toISOString().slice(0,10)+'">'+periodDate.format(date)+'</time>';
+}
+let lastHistoryDay;
+function renderHistoryTable() {
+  const tbody=$("historyTableBody");
+  const q=$("historySearch").value.trim().toLowerCase();
+  const filter=$("historyPeriodFilter").value;
+  const today=wibDay();
+  lastHistoryDay=today;
+  $("historyAsOf").textContent=periodDate.format(today*DAY_MS)+" WIB";
+  const rows=[];
+  for (const h of historyList) {
+    if (q && ![h.agreement_no,h.partner_name,h.partner_code].some(x=>String(x || "").toLowerCase().includes(q))) continue;
+    const p=historyPeriod(h.form_data,today);
+    if (!matchesPeriod(p,filter)) continue;
+    const created=Date.parse(h.created_at);
+    const stamp=Number.isFinite(created) ? createdDate.format(created) : "—";
+    rows.push(`
+      <tr>
+        <td class="history-partner"><strong>${esc(h.partner_name)}</strong><span class="history-sub">${esc(h.partner_code)}</span></td>
+        <td class="history-ref"><code>${esc(h.agreement_no)}</code><span class="history-sub">Dibuat ${esc(stamp)}</span></td>
+        <td class="history-period"><div><span>Mulai</span>${historyDate(p.start)}<span>Akhir</span>${historyDate(p.end)}</div></td>
+        <td class="history-left"><span class="history-pill ${p.tone}">${esc(p.label)}</span>
+          ${p.detail ? '<span class="history-sub">'+esc(p.detail)+'</span>' : ""}</td>
+        <td class="history-tools"><div>
+          <button type="button" class="btn-sm btn-secondary" onclick="previewHistory('${h.id}')">Pratinjau</button>
+          <button type="button" class="btn-sm btn-download" onclick="downloadHistory('${h.id}')">Unduh</button>
+          <button type="button" class="btn-sm btn-secondary" onclick="loadHistoryIntoForm('${h.id}')">Muat ke Form</button>
+          <button type="button" class="btn-sm btn-danger" onclick="deleteHistory('${h.id}')">Hapus</button>
+        </div></td>
+      </tr>`);
+  }
+  tbody.innerHTML=rows.join("") || '<tr class="history-empty"><td colspan="5" class="muted">'+
+    (historyList.length ? "Tidak ada kontrak yang sesuai dengan pencarian atau filter." : "Belum ada riwayat kontrak.")+'</td></tr>';
+}
+function refreshHistoryDay() {
+  if (!document.hidden && lastHistoryDay!==undefined && lastHistoryDay!==wibDay()) renderHistoryTable();
+}
+function scheduleHistoryDay() {
+  // Midnight WIB is 17:00 UTC on the preceding date.
+  const nextMidnight=(wibDay()+1)*DAY_MS-7*3600000;
+  setTimeout(()=>{ refreshHistoryDay(); scheduleHistoryDay(); },Math.max(1000,nextMidnight-Date.now()+100));
+}
+document.addEventListener("visibilitychange",refreshHistoryDay);
+window.addEventListener("pageshow",refreshHistoryDay);
+window.addEventListener("focus",refreshHistoryDay);
+scheduleHistoryDay();
+
 
 function populateSettingsForm() {
   const fp = appSettings.first_party || {}, pen = appSettings.fixed_penalties || {};
@@ -2706,6 +2861,7 @@ $("settingsForm").addEventListener("submit", async (e) => {
 // AUTH & NAVIGATION
 // =====================================================================
 function switchTab(tabId) {
+  if (tabId === "tabHistory") refreshHistoryDay();
   document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabId));
   document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("hidden", p.id !== tabId));
 }
@@ -2722,7 +2878,8 @@ $("clearButton").addEventListener("click", () => {
   form.reset();
   delete form.dataset.b;
   setPaymentFields(); setPartnerTypeFields(); syncNoticeAddress(); $("downloadLink").classList.add("hidden"); updateProgress(); });
-$("historySearch").addEventListener("input", (e) => renderHistoryTable(e.target.value));
+$("historySearch").addEventListener("input",renderHistoryTable);
+$("historyPeriodFilter").addEventListener("change",renderHistoryTable);
 
 // Render Kamus Tag
 $("tagCheatSheet").innerHTML = Object.entries(BUILTIN_TAGS).map(([k, desc]) => `<div class="tag-item"><code>{{${k}}}</code><br><span class="muted">${desc}</span></div>`).join("");
