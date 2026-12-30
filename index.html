@@ -665,6 +665,117 @@
       button:not(.toggle-pw),.btn,.tab-btn svg { transform:none!important; }
     }
 
+    .phone-label, #previewZoom { display:none; }
+    #tabTemplates :is(.tag-item,td,code) { overflow-wrap:anywhere; }
+    #tabTemplates code { max-width:100%; white-space:normal; }
+    @media (min-width:721px) and (max-width:1000px) {
+      #tabTemplates :is(th,td) { padding:10px 8px; }
+      #tabTemplates td:last-child { min-width:98px; }
+      #tabTemplates td button { display:flex; width:100%; margin:4px 0; }
+    }
+    @media (max-width:720px) {
+      html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+      body { font-size:13px; line-height:1.46; }
+      .topbar {
+        position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto auto;
+        gap:7px 8px; padding:10px 14px; padding-top:max(10px,env(safe-area-inset-top));
+      }
+      .top-right,.user-bar { display:contents; }
+      .brand { gap:8px; font-size:14px; line-height:1.3; }
+      .brand-icon { width:31px; height:31px; border-radius:9px; }
+      .brand-sub { display:none; }
+      #themeToggle { grid-area:1/3; width:38px; min-height:38px; }
+      #logoutBtn { grid-area:1/2; padding:6px 10px; min-height:38px; font-size:12px; }
+      .brand { grid-area:1/1; }
+      #userEmail { grid-area:2/1/3/4; padding:0; border:0; background:none; font:500 11px/1.35 var(--font-sans); overflow-wrap:anywhere; }
+      #activeTplBadge { grid-column:1/-1; justify-self:start; font-size:10.5px; line-height:1.4; padding:5px 9px; overflow-wrap:anywhere; max-width:100%; border-radius:9px; }
+      .badge::before { flex-shrink:0; }
+      .routes svg { opacity:.25; }
+      main { margin:12px auto 0; padding:0 12px calc(22px + env(safe-area-inset-bottom)); }
+      .tabs { grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; margin-bottom:12px; }
+      .tabs .tab-btn { flex-direction:column; justify-content:center; text-align:center; border-radius:12px;
+        font-size:clamp(11px,3vw,12px); line-height:1.25; gap:5px; padding:9px 1px; min-height:61px; }
+      .tab-btn svg { width:21px; height:21px; padding:0; background:none!important; }
+      .tab-btn .wide-label { display:none; }
+      .tabs .tab-btn.active::after { content:none; }
+      .phone-label { display:block; }
+      .card { padding:15px 14px; border-radius:15px; margin-bottom:12px; }
+      .card,.login-card,.field,.toast,.history-preview-heading { overflow-wrap:anywhere; }
+      .login-stage { padding:20px 15px; min-height:calc(100svh - 74px); }
+      .login-card { min-width:0; padding:22px 18px; border-radius:18px; }
+      .login-card h1 { font-size:20px; }
+      h2 { font-size:16px; line-height:1.35; }
+      .muted,.notice,.status-left,.help,.radio-desc,.dz-sub { font-size:12px; line-height:1.5; }
+      .notice,.progress-box { padding:10px 11px; margin:10px 0 14px; border-radius:10px; }
+      .progress-top,.status-left { gap:7px; }
+      .progress-track { height:4px; }
+      .grid,.radio-cards { grid-template-columns:minmax(0,1fr); gap:12px; }
+      .radio-cards { gap:8px; }
+      .radio-card { min-width:0; padding:11px; gap:9px; }
+      .radio-card input,.checkline input { flex:none; }
+      .radio-title { font-size:13px; }
+      fieldset,legend,.grid>*,.radio-card>*,.tag-item { min-width:0; max-width:100%; }
+      fieldset { padding:12px 0 17px; }
+      legend { gap:7px; padding-bottom:9px; font-size:14px; line-height:1.4; }
+      .sec-num { font-size:10px; padding:3px 6px; }
+      label,.checkline { font-size:12.5px; margin-bottom:5px; }
+      .help { margin-top:4px; }
+      input,textarea,select,.history-filter :is(input,select) {
+        font-size:14px; padding:10px; min-width:0; max-width:100%; border-radius:9px;
+      }
+      input:not([type=checkbox],[type=radio]),select,textarea { min-height:44px; }
+      input[type=date] { display:block; appearance:none; }
+      input[type=date]::-webkit-date-and-time-value { text-align:left; }
+      input::placeholder { font-size:13px; }
+      select { text-overflow:ellipsis; }
+      @supports (-webkit-touch-callout:none) {
+        input:focus,select:focus,textarea:focus,.history-filter :is(input,select):focus { font-size:16px; }
+      }
+      .actions { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; margin-top:12px; }
+      .actions :is(button,.btn),#bCopy,#loginBtn { width:100%; font-size:13px; min-height:44px; padding:10px 8px; }
+      .dropzone { padding:14px 10px; }
+      code,.tag-item code { font-size:11px; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+      .tag-grid { grid-template-columns:minmax(0,1fr); gap:7px; }
+      .tag-item { padding:10px; }
+      #tabTemplates .table-wrap { border:0; overflow:visible; }
+      #tabTemplates :is(table,tbody) { display:block; }
+      #tabTemplates thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+      #tabTemplates tbody tr { display:grid; grid-template-columns:minmax(0,1fr); padding:12px; border:1px solid var(--border); border-radius:12px; gap:8px; margin-top:10px; }
+      #tabTemplates td { display:block; padding:0; border:0; min-width:0; font-size:12px; }
+      #tabTemplates td strong { font-size:13px; }
+      #tabTemplates td .badge { padding:4px 7px; font-size:10px; line-height:1.35; }
+      #tabTemplates td:nth-child(2)::before { content:"Mode  "; }
+      #tabTemplates td:nth-child(3)::before { content:"Tag baru  "; }
+      #tabTemplates td:nth-child(4)::before { content:"Diunggah  "; }
+      #tabTemplates td::before { color:var(--text-soft); margin-right:5px; }
+      #tabTemplates td:nth-child(5) { display:flex; flex-wrap:wrap; gap:6px; }
+      #tabTemplates td button { padding:6px; flex:1 1 64px; min-height:40px; font-size:12px; }
+      .history-filter { margin:12px 0; }
+      .history-grid tbody tr { padding:12px; gap:9px; margin-top:10px; }
+      .history-tools .btn-sm { min-height:40px; font-size:12px; white-space:normal; }
+      .history-partner .history-sub { display:inline-block; margin:2px 0 0 6px; font-size:11px; }
+      .history-ref code { font-size:11.5px; }
+      .history-period div { padding:8px; border-radius:8px; background:var(--surface-2); }
+      .history-period time { font-size:12px; white-space:normal; }
+      .history-preview-dialog { margin:auto; width:100%; height:100vh; height:100dvh; max-height:100dvh; border:0; border-radius:0; }
+      .history-preview-header { flex-direction:column; align-items:stretch; gap:8px; padding:10px 12px; padding-top:max(10px,env(safe-area-inset-top)); max-height:45%; overflow:auto; }
+      .history-preview-heading h2 { font-size:14px; }
+      .history-preview-actions { gap:6px; }
+      .history-preview-actions button { min-height:40px; padding:6px 8px; font-size:12px; flex:auto; }
+      #previewZoom { display:inline-flex; }
+      .history-preview-content { overscroll-behavior:contain; padding-bottom:env(safe-area-inset-bottom); }
+      .toast { inset:auto 12px calc(12px + env(safe-area-inset-bottom)); font-size:12px; }
+    }
+    @media(max-width:360px) {
+      main { padding-inline:8px; }
+      .card { padding:12px 10px; }
+      .topbar { padding-inline:9px; gap:6px; }
+      .brand { font-size:12px; gap:5px; }
+      .brand-icon { width:24px; height:24px; }
+      #logoutBtn { font-size:11px; padding:5px 6px; }
+      .history-grid tbody tr { padding:10px; }
+    }
+
   </style>
 </head>
 <body>
@@ -739,9 +850,9 @@
 <!-- APP VIEW -->
 <main id="appSection" class="hidden">
   <nav class="tabs" aria-label="Menu Utama">
-    <button type="button" class="tab-btn active" data-tab="tabForm" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7 M17 3l4 4-10 10-5 1 1-5z M15 5l4 4"/></svg>Buat Kontrak</button>
-    <button type="button" class="tab-btn" data-tab="tabTemplates" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5a1 1 0 0 1 1-1h6l3 3h7a1 1 0 0 1 1 1v2 M2 10h20l-2 10H4z"/></svg>Kontrak Acuan</button>
-    <button type="button" class="tab-btn" data-tab="tabSettings" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h3m4 0h9M4 12h9m4 0h3M4 18h4m4 0h8 M11 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M17 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M12 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Pihak Pertama &amp; Denda</button>
+    <button type="button" class="tab-btn active" data-tab="tabForm" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7 M17 3l4 4-10 10-5 1 1-5z M15 5l4 4"/></svg><span class="wide-label">Buat Kontrak</span><span class="phone-label">Buat</span></button>
+    <button type="button" class="tab-btn" data-tab="tabTemplates" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5a1 1 0 0 1 1-1h6l3 3h7a1 1 0 0 1 1 1v2 M2 10h20l-2 10H4z"/></svg><span class="wide-label">Kontrak Acuan</span><span class="phone-label">Acuan</span></button>
+    <button type="button" class="tab-btn" data-tab="tabSettings" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h3m4 0h9M4 12h9m4 0h3M4 18h4m4 0h8 M11 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M17 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M12 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg><span class="wide-label">Pihak Pertama &amp; Denda</span><span class="phone-label">Setelan</span></button>
     <button type="button" class="tab-btn" data-tab="tabHistory" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v5h5M3.5 10A9 9 0 1 1 4 16 M12 7v5l3.5 2"/></svg>Riwayat</button>
   </nav>
 
@@ -1110,6 +1221,7 @@
       <p id="historyPreviewStatus" class="muted">Menyiapkan pratinjau...</p>
     </div>
     <div class="history-preview-actions">
+      <button id="previewZoom" type="button" class="btn-sm btn-secondary" disabled>100%</button>
       <button id="historyPreviewDownload" type="button" class="btn-sm btn-download" disabled>Unduh Kontrak</button>
       <button id="historyPreviewClose" type="button" class="btn-sm btn-secondary">Tutup</button>
     </div>
@@ -2557,6 +2669,29 @@ async function renderWordPreview(blob, host) {
 }
 
 
+// Fit the finished document without changing the Word layout or numbering.
+let previewNatural=false;
+function fitPhonePreview() {
+  const viewport=$("historyPreviewContent");
+  const host=viewport.firstElementChild;
+  if (!currentHistoryPreview || !host || !viewport.clientWidth) return;
+  const mobile=matchMedia("(max-width:720px)").matches;
+  const ratio=viewport.scrollTop/Math.max(1,viewport.scrollHeight);
+  host.style.zoom="";
+  if (mobile && !previewNatural) {
+    const width=Math.max(host.scrollWidth,host.offsetWidth);
+    if (width>viewport.clientWidth) host.style.zoom=(viewport.clientWidth-2)/width;
+  }
+  viewport.scrollTop=ratio*viewport.scrollHeight;
+  viewport.scrollLeft=0;
+  $("previewZoom").textContent=previewNatural?"Pas layar":"100%";
+  $("previewZoom").setAttribute("aria-label",previewNatural?"Sesuaikan lebar dokumen dengan layar":"Perbesar dokumen ke 100%");
+}
+$("previewZoom").addEventListener("click",()=>{
+  previewNatural=!previewNatural;
+  fitPhonePreview();
+});
+window.addEventListener("resize",()=>{if(currentHistoryPreview) fitPhonePreview()});
 let historyPreviewVersion = 0;
 let currentHistoryPreview = null;
 window.previewHistory = async (id) => {
@@ -2568,6 +2703,9 @@ window.previewHistory = async (id) => {
   const version = ++historyPreviewVersion;
   currentHistoryPreview = null;
   $("historyPreviewTitle").textContent = `Pratinjau Kontrak — ${row.partner_name}`;
+  previewNatural=false;
+  $("previewZoom").disabled=true;
+  $("previewZoom").textContent="100%";
   $("historyPreviewDownload").disabled = true;
   content.innerHTML = "";
   status.className = "muted";
@@ -2589,6 +2727,8 @@ window.previewHistory = async (id) => {
     if (differences.length) {
       status.textContent += " · Nomor berbeda di DOCX (" + differences.slice(0, 3).join(", ") + (differences.length > 3 ? ", …" : "") + ")";
     }
+    fitPhonePreview();
+    $("previewZoom").disabled=false;
     $("historyPreviewDownload").disabled = false;
   } catch (error) {
     if (version !== historyPreviewVersion || !dialog.open) return;
