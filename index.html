@@ -601,6 +601,11 @@
       <div id="noTemplateAlert" class="notice error hidden">
         <strong>Belum ada Kontrak Acuan aktif!</strong> Buka tab <strong>📂 Kontrak Acuan</strong> untuk upload file <code>.docx</code> pertama kali.
       </div>
+      <div id="formTemplateBox" class="field hidden" style="margin-bottom:16px">
+        <label for="formTemplate">Acuan untuk kontrak ini</label>
+        <select id="formTemplate"></select>
+        <span class="help">Pilihan ini hanya berlaku di formulir kamu. Acuan aktif tim tetap sama.</span>
+      </div>
       <div id="activeTemplateInfo" class="notice info hidden"></div>
 
       <div id="status" class="progress-box">
@@ -666,6 +671,7 @@
               <input id="partner_address" name="partner_address" placeholder="Alamat lengkap sesuai KTP" required>
             </div>
           </div>
+          <p id="bPerson" class="help hidden">Nama mitra juga digunakan sebagai penandatangan dengan jabatan Pemilik / Owner. Acuan B tidak mencantumkan NIK.</p>
           <div id="partnerCompanyFields" class="grid hidden" style="margin-top:16px;">
             <div class="field">
               <label for="partner_entity_form">Bentuk badan usaha <span class="req">*</span></label>
@@ -681,7 +687,13 @@
             </div>
             <div class="field full">
               <label for="partner_representative_position">Jabatan perwakilan <span class="req">*</span></label>
-              <input id="partner_representative_position" name="partner_representative_position" placeholder="Contoh: Direktur / Sekutu Komplementer" disabled>
+              <input id="partner_representative_position" name="partner_representative_position" placeholder="Contoh: Direktur / Sekutu Komplementer" list="roleSuggestions" disabled>
+              <datalist id="roleSuggestions"><option>Direktur</option><option>Direktur Utama</option><option>Sekutu Komplementer</option><option>Sekutu Aktif</option><option>Pemilik</option></datalist>
+            </div>
+            <div class="field hidden">
+              <label for="partner_position_en">Jabatan dalam bahasa Inggris <span class="req">*</span></label>
+              <input id="partner_position_en" name="partner_position_en" placeholder="Contoh: Director" disabled>
+              <span class="help">Jabatan umum diterjemahkan otomatis. Sesuaikan jika perlu.</span>
             </div>
           </div>
           <div class="grid" style="margin-top:16px;">
@@ -694,14 +706,20 @@
               <input id="operating_area" name="operating_area" placeholder="Contoh: Kec. Koto Tangah, Padang" required>
             </div>
             <div class="field full">
-              <label for="partner_description">Uraian mitra setelah kode <span class="req">*</span></label>
+              <label for="partner_description"><span id="descriptionTitle">Uraian mitra setelah kode</span> <span class="req">*</span></label>
               <input id="partner_description" name="partner_description" placeholder="Dipakai pada 'is ...' &amp; 'merupakan ...'" required>
+            </div>
+            <div class="field hidden">
+              <label for="partner_description_en">Uraian mitra (Inggris) <span class="req">*</span></label>
+              <input id="partner_description_en" name="partner_description_en"  disabled>
+              <span class="help">Kedua uraian mengikuti kode mitra dan bisa disesuaikan.</span>
             </div>
           </div>
         </fieldset>
 
         <fieldset>
           <legend><span class="sec-num">03</span> Kontak Korespondensi — Pasal 11</legend>
+          <button id="bCopy" type="button" class="btn-secondary btn-sm hidden" style="margin-bottom:16px">Gunakan nama penandatangan dan alamat mitra</button>
           <div class="grid">
             <div class="field">
               <label for="second_party_notice_attention">Untuk perhatian / PIC <span class="req">*</span></label>
@@ -729,6 +747,7 @@
 
         <fieldset>
           <legend><span class="sec-num">04</span> Biaya &amp; Skema Deposit</legend>
+          <div id="bTerms" class="notice info hidden"><strong>Ketentuan Mitra B</strong> · Pembayaran lunas sebelum operasional, masa perjanjian satu tahun. Tanggal akhir dihitung dari tanggal mulai dan bisa disesuaikan.</div>
           <div class="field full" style="margin-bottom:16px;">
             <label>Skema pembayaran biaya deposit <span class="req">*</span></label>
             <div class="radio-cards">
@@ -760,6 +779,11 @@
             <div class="field">
               <label for="branding_fee_idr">Biaya branding (Rp) <span class="req">*</span></label>
               <input id="branding_fee_idr" name="branding_fee_idr" type="number" min="0" step="1" placeholder="Angka bulat tanpa titik" required>
+            </div>
+            <div class="field hidden">
+              <label for="outlet_closure_idr">Denda tutup outlet sebelum waktunya (Rp) <span class="req">*</span></label>
+              <input id="outlet_closure_idr" name="outlet_closure_idr" type="number" inputmode="numeric" min="0" max="999999999999999" step="1" placeholder="Angka bulat tanpa titik" disabled>
+              <span id="bWords" class="help" aria-live="polite"></span>
             </div>
             <div id="installmentFields" class="grid field full hidden">
               <div class="field">
@@ -1102,7 +1126,7 @@ function below1000Id(n) {
 }
 function wordsId(n) {
   if (n === 0) return "nol";
-  const scale = ["","ribu","juta","miliar","triliun"];
+  const scale = ["","ribu","juta","miliar","triliun","kuadriliun"];
   const parts = []; let i = 0;
   while (n) {
     const group = n % 1000; n = Math.floor(n / 1000);
@@ -1327,8 +1351,157 @@ function processConditionalBlocks(doc, depositOption) {
   for (const p of toRemove) if (p.parentNode) p.parentNode.removeChild(p);
 }
 
-async function generateDynamicDocx(zip, v) {
+// The uploaded Mitra B template predates the built-in form. Keep its tag
+// metadata for recognition, even when the team gives the file a new name.
+const mitraBTags = new Set([
+  "PARTNER_ENTITY_TYPE_EN","PARTNER_ENTITY_TYPE_ID","PARTNER_REPRESENTATIVE",
+  "PARTNER_POSITION_EN","PARTNER_POSITION_ID","PENALTY_OUTLET_CLOSURE",
+  "PENALTY_OUTLET_CLOSURE_WORDS_ID","PENALTY_OUTLET_CLOSURE_WORDS_EN"
+]);
+function isMitraB(t) {
+  return t?.mode === "dynamic" && Array.isArray(t.custom_tags) &&
+    ["PARTNER_ENTITY_TYPE_ID","PARTNER_REPRESENTATIVE","PENALTY_OUTLET_CLOSURE"].every(k=>t.custom_tags.includes(k));
+}
+const bRoles = new Map([
+  ["direktur","Director"],["direktur utama","President Director"],["direktur operasional","Operations Director"],
+  ["pemilik","Owner"],["sekutu komplementer","General Partner"],["sekutu aktif","General Partner"],
+  ["sekutu pengurus","Managing Partner"],["komisaris","Commissioner"],["manajer","Manager"],
+  ["kepala cabang","Branch Manager"],["penanggung jawab","Person in Charge"]
+]);
+const englishRole = s => bRoles.get(String(s||"").trim().toLowerCase()) || "";
+function closureAmount(raw) {
+  const s = String(raw ?? "").trim().replace(/^rp\.?\s*/i,"").replace(/,(?:-|00)$/,"");
+  if (!/^(?:\d+|\d{1,3}(?:[.,]\d{3})+)$/.test(s)) throw new Error("Isi denda penutupan outlet dalam rupiah di bagian Biaya.");
+  const n = Number(s.replace(/[.,]/g,""));
+  if (!Number.isSafeInteger(n) || n >= 1e15) throw new Error("Nominal denda penutupan outlet tidak valid.");
+  return n;
+}
+function mitraBValues(v, map) {
+  const old = v.custom_fields || {};
+  const company = v.partner_type === "company";
+  const form = company ? v.partner_entity_form : "individual";
+  const types = {
+    individual:["perorangan","individual"],
+    PT:["perseroan terbatas (PT)","limited liability company (PT)"],
+    CV:["persekutuan komanditer (CV)","limited partnership (CV)"]
+  }[form];
+  const legacy = v.outlet_closure_idr == null;
+  const title = company ? v.partner_representative_position : "Pemilik";
+  const amount = closureAmount(v.outlet_closure_idr ?? old.PENALTY_OUTLET_CLOSURE);
+  const previous = (k, fallback) => legacy && String(old[k]||"").trim() && old[k] !== "-" ? old[k] : fallback;
+  Object.assign(map,{
+    PARTNER_ENTITY_TYPE_ID:previous("PARTNER_ENTITY_TYPE_ID",types?.[0]),
+    PARTNER_ENTITY_TYPE_EN:previous("PARTNER_ENTITY_TYPE_EN",types?.[1]),
+    PARTNER_REPRESENTATIVE:previous("PARTNER_REPRESENTATIVE",company ? v.partner_representative_name : v.partner_name),
+    PARTNER_POSITION_ID:previous("PARTNER_POSITION_ID",title),
+    PARTNER_POSITION_EN:previous("PARTNER_POSITION_EN",company ? v.partner_position_en || englishRole(title) : "Owner"),
+    PARTNER_DESCRIPTION_EN:v.partner_description_en || v.partner_description,
+    PENALTY_OUTLET_CLOSURE:moneyText(amount),
+    PENALTY_OUTLET_CLOSURE_WORDS_ID:wordsId(amount),
+    PENALTY_OUTLET_CLOSURE_WORDS_EN:wordsEn(amount)
+  });
+  const fp = appSettings.first_party || {};
+  const pen = appSettings.fixed_penalties || {};
+  const missing = [];
+  const blank = x => x == null || /^(?:\s*|-|undefined|null|n\/a)$/i.test(String(x).trim());
+  for (const [field,label] of [
+    ["first_party_pt_entity","nama PT"],["first_party_signatory","penandatangan"],
+    ["first_party_authorizer","pemberi kuasa"],["first_party_branch_area","cabang"],
+    ["first_party_address","alamat"],["first_party_notice_mobile","nomor HP"],["first_party_notice_email","email"]
+  ]) if (blank(fp[field])) missing.push(label);
+  for (const [key,label] of [["transfer","pengalihan"],["brand","merek"],["legality","legalitas"]]) {
+    const x = pen[key+"_penalty_fixed"];
+    if (blank(x) || !Number.isSafeInteger(Number(x)) || Number(x)<0 || Number(x)>=1e15) missing.push("denda "+label);
+    else {
+      const prefix = "PENALTY_"+key.toUpperCase();
+      map[prefix]=moneyText(Number(x));
+      map[prefix+"_WORDS_ID"]=wordsId(Number(x));
+      map[prefix+"_WORDS_EN"]=wordsEn(Number(x));
+    }
+  }
+  if (missing.length) throw new Error("Lengkapi Pengaturan Pihak Pertama dan denda terlebih dahulu. Periksa "+missing.join(", ")+".");
+  for (const x of [v.material_fee_idr_value, v.deposit_fee_idr_value, v.branding_fee_idr_value])
+    if (!Number.isSafeInteger(x) || x<0 || x>=1e15) throw new Error("Periksa kembali nominal biaya material, deposit, dan branding.");
+  if (!legacy && (v.deposit_payment_option !== "full" || v.term_years_value !== 1))
+    throw new Error("Acuan Mitra B ini menggunakan pembayaran lunas dan jangka waktu satu tahun.");
+  const contacts = [
+    [map.FIRST_PARTY_PT,fp.first_party_notice_attention || fp.first_party_signatory,
+      fp.first_party_notice_address || fp.first_party_address,fp.first_party_notice_telephone || "-",
+      fp.first_party_notice_mobile,fp.first_party_notice_email],
+    [v.partner_name,v.second_party_notice_attention,v.second_party_notice_address,
+      v.second_party_notice_telephone || "-",v.second_party_notice_mobile,v.second_party_notice_email]
+  ];
+  if (contacts.some(row=>row.some((x,i)=>i!==3 && blank(x)))) throw new Error("Lengkapi PIC, alamat, nomor HP, dan email untuk kedua pihak di Pasal 11.");
+  return {contacts, count:0, seen:new Set(), blank};
+}
+
+function prepareMitraBParagraph(p, b) {
+  const original = paragraphText(p);
+  const label = original.replace(/\s+/g," ").trim().replace(/\s*:$/,"");
+  const contactLabels = ["To/ Kepada","For Attention / Untuk perhatian","Address/ Alamat",
+    "Telephone/ Telepon","Phone Number/ Telephone Seluler","Mail/ Email"];
+  const compact = s=>s.toLowerCase().replace(/\s/g,"");
+  const pos = contactLabels.findIndex(x=>compact(x)===compact(label));
+  if (pos>=0) {
+    if (pos!==b.count%6 || b.count>=12) throw new Error("Urutan kontak Pasal 11 tidak sesuai acuan Mitra B.");
+    const value = b.contacts[Math.floor(b.count++/6)][pos];
+    // Replace the irregular runs of spaces with two actual Word tab stops.
+    const make = name=>p.ownerDocument.createElementNS(WORD_NS,"w:"+name);
+    const prop = (name,attrs) => {
+      const el = make(name);
+      for (const [k,v] of Object.entries(attrs)) el.setAttributeNS(WORD_NS,"w:"+k,v);
+      return el;
+    };
+    let pr = p.getElementsByTagNameNS(WORD_NS,"pPr")[0];
+    if (!pr) { pr=make("pPr"); p.prepend(pr); }
+    const base = p.getElementsByTagNameNS(WORD_NS,"r")[0]?.getElementsByTagNameNS(WORD_NS,"rPr")[0];
+    for (const el of Array.from(pr.children)) if (["tabs","ind","jc"].includes(el.localName)) el.remove();
+    const tabs=make("tabs");
+    for(const x of [3180,3420]) tabs.append(prop("tab",{val:"left",pos:String(x)}));
+    const before = pr.getElementsByTagNameNS(WORD_NS,"rPr")[0] || null;
+    for(const el of [tabs,prop("ind",{left:"3420",hanging:"3420"}),prop("jc",{val:"left"})]) pr.insertBefore(el,before);
+    const r=make("r");
+    if(base) r.append(base.cloneNode(true));
+    for(const part of [contactLabels[pos],null,":",null,String(value).trim()]) {
+      if(part===null) r.append(make("tab"));
+      else {const t=make("t");setNodeText(t,part);r.append(t);}
+    }
+    p.replaceChildren(pr,r);
+    return true;
+  }
+  const replace = (pattern,value) => {
+    const m=paragraphText(p).match(pattern);
+    if (m) replaceSpan(textNodes(p),m.index,m.index+m[0].length,value);
+  };
+  // The English money slots mistakenly contain the description tag.
+  const fee = original.match(/\{\{(MATERIAL_FEE|DEPOSIT_FEE|BRANDING_FEE)_WORDS_EN\}\}/);
+  if (fee && /Rp\.\s*\{\{PARTNER_DESCRIPTION\}\}/.test(original))
+    replace(/\{\{PARTNER_DESCRIPTION\}\}/,"{{"+fee[1]+"}}");
+  if (/^THE SECOND PARTY is\s+/i.test(original.trim())) replace(/\{\{PARTNER_DESCRIPTION\}\}/,"{{PARTNER_DESCRIPTION_EN}}");
+  if (/^PT Global Yimi Cargo,?$/i.test(label)) replace(/PT Global Yimi Cargo/i,"{{FIRST_PARTY_PT}}");
+  if (original.includes("{{FIRST_PARTY_SIGNATORY}}")) {
+    replace(/Oktaviyani(?= her capacity as padang Branch Head)/i,"{{FIRST_PARTY_AUTHORIZER}}");
+    replace(/padang(?= Branch Head)/i,"{{FIRST_PARTY_AREA}}");
+    replace(/Oktaviyani(?= selaku kepala cabang Padang)/i,"{{FIRST_PARTY_AUTHORIZER}}");
+    replace(/Padang(?=\. untuk selanjutnya)/i,"{{FIRST_PARTY_AREA}}");
+    replace(/(Pursuant to a power of attorney granted by \{\{FIRST_PARTY_AUTHORIZER\}\}) her capacity as/i,
+      "Pursuant to a power of attorney granted by {{FIRST_PARTY_AUTHORIZER}} in the capacity of");
+  }
+  if (label==="Owner/Pemilik") replace(/Owner\/Pemilik/,"{{PARTNER_POSITION_EN}}/{{PARTNER_POSITION_ID}}");
+  if (/^A \{\{PARTNER_ENTITY_TYPE_EN\}\}/.test(original.trim()) && b.individual) replace(/^A /,"An ");
+  if (original.includes("{{OPERATING_AREA}}")) replace(/\{\{OPERATING_AREA\}\}\s*(?=\()/,"{{OPERATING_AREA}} ");
+  if (original.includes("{{START_DATE_ID}}")) replace(/\s{2,}(?=sampai)/," ");
+  if (original.includes("{{FIRST_PARTY_ADDRESS}}")) replace(/ +(?=,)/,"");
+  if (original.includes("{{PARTNER_DESCRIPTION}}")) replace(/ {2,}(?=\{\{PARTNER_DESCRIPTION)/," ");
+  if (/\{\{\w+_WORDS_(EN|ID)\}\}/.test(original)) replace(/\s*,-\s*(?=\{\{)/,",- ");
+  return false;
+}
+
+
+async function generateDynamicDocx(zip, v, template) {
   const tagMap = buildSmartTagMap(v);
+  const b = isMitraB(template) ? mitraBValues(v,tagMap) : null;
+  if (b) b.individual = v.partner_type !== "company";
   const parts = Object.keys(zip.files).filter(n => n === "word/document.xml" || /^word\/(header|footer)\d+\.xml$/.test(n));
   const missingTags = new Set();
   const contactIndexes = {};
@@ -1339,20 +1512,38 @@ async function generateDynamicDocx(zip, v) {
     if (part === "word/document.xml") processConditionalBlocks(doc, v.deposit_payment_option);
 
     for (const p of doc.getElementsByTagNameNS(WORD_NS, "p")) {
+      if (b && part === "word/document.xml" && prepareMitraBParagraph(p,b)) continue;
       const nodes = textNodes(p);
       const txt = nodes.map(n => n.textContent || "").join("");
-      if (part === "word/document.xml" && !txt.includes("{{")) appendContactValueDynamic(p, v, contactIndexes);
+      if (!b && part === "word/document.xml" && !txt.includes("{{")) appendContactValueDynamic(p, v, contactIndexes);
       if (!txt.includes("{{")) continue;
       const matches = [...txt.matchAll(/\{\{\s*([A-Z0-9_]+)\s*\}\}/g)].reverse();
       for (const m of matches) {
         const key = m[1];
         if (!Object.hasOwn(tagMap, key)) { missingTags.add(key); continue; }
-        replaceSpan(nodes, m.index, m.index + m[0].length, String(tagMap[key]));
+        let output = String(tagMap[key]);
+        if (b) {
+          if (b.blank(tagMap[key]) || /\b(undefined|null|NaN)\b|\{\{|\}\}/i.test(output)) {
+            missingTags.add(BUILTIN_TAGS[key] || key);
+            continue;
+          }
+          b.seen.add(key);
+          if (/^(?:(?:MATERIAL|DEPOSIT|BRANDING)_FEE|PENALTY_\w+)_WORDS_(EN|ID)$/.test(key)) {
+            output = "(" + output + (key.endsWith("_EN") ? " Indonesian Rupiah)" : " Rupiah)");
+          }
+        }
+        replaceSpan(nodes, m.index, m.index + m[0].length, output);
+      }
+      if (b && /\{\{|\}\}|\[insert\]|\[XX\]/i.test(paragraphText(p))) {
+        throw new Error("Masih ada penanda kosong di acuan Mitra B. Periksa " + paragraphText(p).slice(0,55) + "…");
       }
     }
     zip.file(part, new XMLSerializer().serializeToString(doc));
   }
   if (missingTags.size) throw new Error(`Ada tag belum memiliki nilai: ${[...missingTags].join(", ")}`);
+  if (b && (b.count!==12 || ![...mitraBTags,"PARTNER_NAME","OPERATING_AREA","AGREEMENT_NO","MATERIAL_FEE","DEPOSIT_FEE","BRANDING_FEE","START_DATE_ID","END_DATE_ID","START_DATE_EN","END_DATE_EN"].every(key=>b.seen.has(key)))) {
+    throw new Error("Acuan Mitra B tidak lengkap. Periksa identitas, biaya, periode, dan kedua kontak pada Pasal 11.");
+  }
 }
 
 // =====================================================================
@@ -1587,7 +1778,7 @@ async function loadAllData() {
 
   if (setRes.data) { appSettings = setRes.data; populateSettingsForm(); }
   templatesList = tplRes.data || [];
-  activeTemplate = templatesList.find(t => t.is_active) || null;
+  activeTemplate = templatesList.find(t=>t.id===selectedTemplateId) || templatesList.find(t=>t.is_active) || null;
   historyList = histRes.data || [];
 
   renderActiveTemplateUI();
@@ -1602,6 +1793,11 @@ function renderActiveTemplateUI() {
   const customSec = $("customFieldsSection");
   const customCont = $("customFieldsContainer");
 
+  const choose = $("formTemplate");
+  choose.replaceChildren(...templatesList.map(t => new Option(t.name + (t.is_active ? " · Aktif untuk tim" : ""),t.id)));
+  choose.value=activeTemplate?.id || "";
+  $("formTemplateBox").classList.toggle("hidden",templatesList.length<2);
+  updateMitraBForm();
   if (!activeTemplate) {
     badge.textContent = "Belum ada acuan";
     badge.className = "badge";
@@ -1618,10 +1814,10 @@ function renderActiveTemplateUI() {
   badge.className = `badge ${activeTemplate.mode}`;
   badge.classList.remove("hidden");
 
-  infoBox.innerHTML = `<strong>Kontrak Acuan Aktif:</strong> ${esc(activeTemplate.name)} &nbsp;|&nbsp; Mode: <code>${esc(activeTemplate.mode.toUpperCase())}</code> &nbsp;|&nbsp; Pihak Pertama: <strong>PT ${esc(appSettings.first_party.first_party_pt_entity || "-")}</strong> (PIC: ${esc(appSettings.first_party.first_party_signatory || "-")})`;
+  infoBox.innerHTML = `<strong>Acuan formulir:</strong> ${esc(activeTemplate.name)} &nbsp;|&nbsp; Mode: <code>${esc(activeTemplate.mode.toUpperCase())}</code> &nbsp;|&nbsp; Pihak Pertama: <strong>PT ${esc(appSettings.first_party.first_party_pt_entity || "-")}</strong> (PIC: ${esc(appSettings.first_party.first_party_signatory || "-")})`;
   infoBox.classList.remove("hidden");
 
-  const customTags = Array.isArray(activeTemplate.custom_tags) ? activeTemplate.custom_tags : [];
+  const customTags = (activeTemplate.custom_tags || []).filter(k=>!isMitraB(activeTemplate)||!mitraBTags.has(k));
   if (customTags.length > 0) {
     customSec.classList.remove("hidden");
     customCont.innerHTML = customTags.map(tag => `
@@ -1645,7 +1841,7 @@ function renderTemplatesTable() {
   }
   tbody.innerHTML = templatesList.map(t => {
     const dt = new Date(t.created_at).toLocaleString("id-ID");
-    const tags = (t.custom_tags || []).map(x => `<code>{{${esc(x)}}}</code>`).join(" ") || "-";
+    const tags = (isMitraB(t) ? '<span class="badge dynamic">Formulir Mitra B</span> ' : "") + (t.custom_tags || []).filter(k=>!isMitraB(t)||!mitraBTags.has(k)).map(x => `<code>{{${esc(x)}}}</code>`).join(" ") || "-";
     return `
       <tr>
         <td><strong>${esc(t.name)}</strong> ${t.is_active ? '<span class="badge dynamic">AKTIF</span>' : ""}</td>
@@ -1710,6 +1906,7 @@ window.activateTemplate = async (id) => {
     if (deactivateError) throw deactivateError;
     const { error: activateError } = await sb.from("contract_templates").update({ is_active: true }).eq("id", id);
     if (activateError) throw activateError;
+    selectedTemplateId = "";
     await loadAllData();
   } catch (error) {
     alert("Gagal mengaktifkan template: " + error.message);
@@ -1780,7 +1977,7 @@ async function buildHistoryDocx(row) {
   if (error) throw new Error("Gagal mengambil kontrak acuan: " + error.message);
   const v = valuesFromHistory(row);
   const zip = await JSZip.loadAsync(templateBlob);
-  if (template.mode === "dynamic") await generateDynamicDocx(zip, v);
+  if (template.mode === "dynamic") await generateDynamicDocx(zip, v, template);
   else await generateLegacyDocx(zip, v);
   const blob = await zip.generateAsync({
     type: "blob",
@@ -1981,6 +2178,20 @@ function layoutWordPreview(root, {entries, prefix}) {
     p.style.setProperty("margin-left", left + "pt", "important");
     marker.style.left = -Math.min(gap, left) + "pt";
   }
+  // docx-preview turns Word tab stops into variable spaces. Match the
+  // tab positions of the correspondence section in the generated document.
+  for (const p of root.querySelectorAll("article td p")) {
+    const fields=p.textContent.trim().match(/^(To\/ Kepada|For Attention \/ Untuk perhatian|Address\/ Alamat|Telephone\/ Telepon|Phone Number\/ Telephone Seluler|Mail\/ Email)\s*:\s*(.+)$/i);
+    if (!fields || !p.querySelector(".docx-tab-stop") && !p.style.textIndent.includes("-171")) continue;
+    p.style.cssText+=";display:grid;grid-template-columns:159pt 12pt minmax(0,1fr);margin-left:0!important;text-indent:0!important;text-align:left;white-space:normal";
+    p.replaceChildren(...[fields[1],":",fields[2]].map(str=>{
+      const el=document.createElement("span");
+      el.style.fontFamily = "'Times New Roman',serif"; el.style.fontSize = "11pt"; el.textContent=str;
+      return el;
+    }));
+  }
+
+
   // A bilingual table can put several clauses in the same row. Align
   // corresponding labels without changing any text or renumbering either side.
   const pairs = [], differences = [];
@@ -2088,10 +2299,120 @@ $("historyPreviewDownload").addEventListener("click", () => {
   if (currentHistoryPreview) downloadContractBlob(currentHistoryPreview.blob, currentHistoryPreview.fileName);
 });
 $("historyPreviewClose").addEventListener("click", () => $("historyPreviewDialog").close());
+let selectedTemplateId = "";
+function pickFormTemplate(id) {
+  selectedTemplateId = id;
+  activeTemplate = templatesList.find(t=>t.id===id) || templatesList.find(t=>t.is_active) || null;
+  $("downloadLink").classList.add("hidden");
+  renderActiveTemplateUI();
+}
+function updateMitraBForm() {
+  const enabled=isMitraB(activeTemplate);
+  const company=$("partner_type_company").checked;
+  const toggle=(id,on)=>{
+    const el=$(id);
+    el.disabled=!on; el.required=on;
+    el.closest(".field").classList.toggle("hidden",!on);
+  };
+  toggle("partner_position_en", enabled && company);
+  toggle("partner_description_en",enabled);
+  toggle("outlet_closure_idr",enabled);
+  toggle("partner_nik",!enabled);
+  $("partner_name").closest(".field").classList.toggle("full",enabled);
+  $("partner_representative_position").closest(".field").classList.toggle("full",!enabled);
+  $("partner_description").closest(".field").classList.toggle("full",!enabled);
+  $("descriptionTitle").textContent=enabled?"Uraian mitra (Indonesia)":"Uraian mitra setelah kode";
+  $("partner_description").placeholder=enabled?"Contoh: Mitra B dengan kode PDG001B":"Dipakai pada 'is ...' & 'merupakan ...'";
+  $("bTerms").classList.toggle("hidden",!enabled);
+  $("bPerson").classList.toggle("hidden",!enabled||company);
+  $("bCopy").classList.toggle("hidden",!enabled);
+  $("term_years").readOnly=enabled;
+  const full=form.querySelector('[name="deposit_payment_option"][value="full"]');
+  const inst=form.querySelector('[name="deposit_payment_option"][value="installment"]');
+  inst.disabled=enabled;
+  full.closest(".field").classList.toggle("hidden",enabled);
+  if (enabled) {
+    if (!form.hasAttribute("data-b")) {
+      form.dataset.payment=inst.checked?"installment":full.checked?"full":"";
+      form.dataset.years=$("term_years").value;
+      form.dataset.description=$("partner_description").value;
+      form.dataset.endDate=$("effective_end_date").value;
+      $("partner_description").value="";
+      $("effective_end_date").value="";
+      form.dataset.b="1";
+    }
+    full.checked=true;
+    $("term_years").value="1";
+    updateBDefaults();
+  } else if(form.hasAttribute("data-b")) {
+    full.checked=form.dataset.payment==="full";
+    inst.checked=form.dataset.payment==="installment";
+    $("term_years").value=form.dataset.years || "1";
+    $("partner_description").value=form.dataset.description || "";
+    $("effective_end_date").value=form.dataset.endDate || $("effective_end_date").value;
+    delete $("partner_description").dataset.auto;
+    delete $("effective_end_date").dataset.auto;
+    delete form.dataset.b;
+  }
+  setPaymentFields();
+}
+function updateBDefaults(changed) {
+  if (!isMitraB(activeTemplate)) return;
+  const auto=(id,value)=>{
+    const el=$(id);
+    if (changed===id) { delete el.dataset.auto; return; }
+    if (!el.value || el.value===el.dataset.auto) {
+      el.value=value;
+      el.dataset.auto=value;
+    }
+  };
+  const code=$("partner_code").value.trim();
+  auto("partner_description",code?"Mitra B dengan kode "+code:"");
+  auto("partner_description_en",code?"a Partner Outlet B with code "+code:"");
+  const title=$("partner_representative_position").value.trim();
+  if (changed==="partner_representative_position") $("partner_position_en").value="";
+  auto("partner_position_en",englishRole(title));
+  const start=$("effective_start_date").value;
+  let end="";
+  if (start) {
+    const date=parseDateUTC(start,"Tanggal mulai");
+    date.setUTCFullYear(date.getUTCFullYear()+1);
+    date.setUTCDate(date.getUTCDate()-1);
+    end=date.toISOString().slice(0,10);
+  }
+  if (changed==="effective_start_date") $("effective_end_date").value="";
+  auto("effective_end_date",end);
+  const s=$("outlet_closure_idr").value;
+  $("bWords").textContent=s && $("outlet_closure_idr").validity.valid ?
+    "Rp"+moneyText(Number(s))+" · "+wordsId(Number(s))+" rupiah / "+wordsEn(Number(s))+" Indonesian rupiah" :
+    "Masukkan nominal sesuai persetujuan. Terbilang kedua bahasa akan terisi otomatis.";
+}
+$("formTemplate").addEventListener("change",e=>pickFormTemplate(e.target.value));
+$("bCopy").addEventListener("click",()=>{
+  $("second_party_notice_attention").value=$("partner_type_company").checked?$("partner_representative_name").value:$("partner_name").value;
+  $("second_party_notice_address_same").checked=true;
+  syncNoticeAddress();
+  updateProgress();
+});
+
+
+
 window.loadHistoryIntoForm = (id) => {
   const row = historyList.find(h => h.id === id);
   if (!row || !row.form_data) return;
-  const d = row.form_data;
+  if (!templatesList.some(t=>t.id===row.template_id)) return alert("Acuan untuk riwayat ini tidak tersedia.");
+  form.reset();
+  delete form.dataset.b;
+  pickFormTemplate(row.template_id);
+  const d = {...row.form_data};
+  if (isMitraB(activeTemplate)) {
+    const tags=d.custom_fields || {};
+    try { d.outlet_closure_idr=closureAmount(d.outlet_closure_idr ?? tags.PENALTY_OUTLET_CLOSURE); }
+    catch { d.outlet_closure_idr=""; }
+    d.partner_position_en=d.partner_position_en || tags.PARTNER_POSITION_EN || "";
+    d.deposit_payment_option="full";
+    d.term_years="1";
+  }
   for (const [k, val] of Object.entries(d)) {
     if (k === "deposit_payment_option" || k === "partner_type") {
       const r = document.querySelector(`input[name="${k}"][value="${val}"]`);
@@ -2110,8 +2431,8 @@ window.loadHistoryIntoForm = (id) => {
     const defaultPartnerType = document.querySelector('input[name="partner_type"][value="individual"]');
     if (defaultPartnerType) defaultPartnerType.checked = true;
   }
-  setPaymentFields();
   setPartnerTypeFields();
+  syncNoticeAddress();
   updateProgress();
   switchTab("tabForm");
   setStatus(`Data kontrak "${d.partner_name}" dimuat. Silakan ubah lalu klik Buat & Simpan Kontrak DOCX.`, "ready");
@@ -2141,6 +2462,7 @@ function setPartnerTypeFields() {
     field.disabled = !isCompany;
     field.required = isCompany;
   }
+  updateMitraBForm();
   $("partnerNameLabelText").textContent = isCompany ? "Nama PT / CV sesuai legalitas" : "Nama mitra sesuai KTP";
   $("partnerNikLabelText").textContent = isCompany ? "NIK perwakilan (16 digit)" : "NIK sesuai KTP (16 digit)";
   $("partnerAddressLabelText").textContent = isCompany ? "Alamat badan usaha sesuai legalitas" : "Alamat lengkap sesuai KTP";
@@ -2163,8 +2485,8 @@ function syncNoticeAddress() {
   else target.readOnly = false;
 }
 function updateProgress() {
-  const controls = [...form.querySelectorAll("input[required], select[required]")].filter(el => !el.closest(".hidden"));
-  const done = controls.filter(el => el.type === "radio" ? Boolean(form.querySelector(`input[name="${el.name}"]:checked`)) : el.value.trim() !== "").length;
+  const controls = [...form.querySelectorAll("input[required], select[required]")].filter(el => !el.disabled && !el.closest(".hidden"));
+  const done = controls.filter(el => el.type === "radio" ? Boolean(form.querySelector(`input[name="${el.name}"]:checked`)) : el.value.trim() !== "" && el.validity.valid).length;
   const percent = controls.length ? Math.round(100 * done / controls.length) : 0;
   $("progressPct").textContent = percent + "%";
   $("progressFill").style.width = percent + "%";
@@ -2215,7 +2537,12 @@ function collectFormValues() {
   };
   if (!v.agreement_no) throw new Error("Nomor perjanjian wajib diisi.");
   if (!["individual", "company"].includes(v.partner_type)) throw new Error("Pilih jenis mitra terlebih dahulu.");
-  if (!/^[0-9]{16}$/.test(v.partner_nik)) throw new Error(v.partner_type === "company" ? "NIK perwakilan harus tepat 16 digit angka." : "NIK mitra harus tepat 16 digit angka.");
+  if (isMitraB(activeTemplate)) {
+    v.partner_position_en = valueOf("partner_position_en");
+    v.partner_description_en = valueOf("partner_description_en");
+    v.outlet_closure_idr = String(closureAmount(valueOf("outlet_closure_idr")));
+  }
+  if (!isMitraB(activeTemplate) && !/^[0-9]{16}$/.test(v.partner_nik)) throw new Error(v.partner_type === "company" ? "NIK perwakilan harus tepat 16 digit angka." : "NIK mitra harus tepat 16 digit angka.");
   if (v.partner_type === "company") {
     if (!["PT", "CV"].includes(v.partner_entity_form)) throw new Error("Pilih bentuk badan usaha PT atau CV.");
     if (!v.partner_representative_name) throw new Error("Nama perwakilan penandatangan wajib diisi.");
@@ -2248,17 +2575,19 @@ form.addEventListener("submit", async (e) => {
   if (!activeTemplate) return setStatus("Upload kontrak acuan terlebih dahulu di tab Kontrak Acuan.", "error");
   if (!form.reportValidity()) return;
 
+  const template = activeTemplate;
+  $("formTemplate").disabled = true;
   const btn = $("generateButton");
   btn.disabled = true; btn.textContent = "Memproses DOCX...";
   setStatus("Mengunduh template dari cloud & menyusun kontrak...");
 
   try {
     const v = collectFormValues();
-    const { data: tplBlob, error: dlErr } = await sb.storage.from("contract-templates").download(activeTemplate.file_path);
+    const { data: tplBlob, error: dlErr } = await sb.storage.from("contract-templates").download(template.file_path);
     if (dlErr) throw new Error("Gagal mengambil template dari cloud: " + dlErr.message);
 
     const zip = await JSZip.loadAsync(tplBlob);
-    if (activeTemplate.mode === "dynamic") await generateDynamicDocx(zip, v);
+    if (template.mode === "dynamic") await generateDynamicDocx(zip, v, template);
     else await generateLegacyDocx(zip, v);
 
     const outBlob = await zip.generateAsync({
@@ -2267,7 +2596,7 @@ form.addEventListener("submit", async (e) => {
       compression: "DEFLATE"
     });
 
-    const fileName = contractFileName(activeTemplate.name, v.partner_code, v.partner_name);
+    const fileName = contractFileName(template.name, v.partner_code, v.partner_name);
     if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
     currentObjectUrl = URL.createObjectURL(outBlob);
     $("downloadLink").href = currentObjectUrl;
@@ -2278,7 +2607,7 @@ form.addEventListener("submit", async (e) => {
     const savePayload = { ...v };
     delete savePayload.signing_date_value; delete savePayload.effective_start_date_value; delete savePayload.effective_end_date_value;
     const { error: historyError } = await sb.from("contract_history").insert({
-      template_id: activeTemplate.id,
+      template_id: template.id,
       agreement_no: v.agreement_no,
       partner_name: v.partner_name,
       partner_code: v.partner_code,
@@ -2291,7 +2620,9 @@ form.addEventListener("submit", async (e) => {
     await loadAllData();
   } catch (err) {
     setStatus(err.message || "Terjadi kesalahan saat membuat kontrak.", "error");
+    $("status").scrollIntoView({block:"center"});
   } finally {
+    $("formTemplate").disabled = false;
     btn.disabled = false; btn.textContent = "⚡ Buat & Simpan Kontrak DOCX";
   }
 });
@@ -2320,6 +2651,7 @@ $("uploadTemplateForm").addEventListener("submit", async (e) => {
       name, file_path: storagePath, mode: info.mode, custom_tags: info.customTags, is_active: true, uploaded_by: currentUser.id
     });
     if (insErr) throw insErr;
+    selectedTemplateId = "";
 
     $("uploadTemplateForm").reset();
     box.className = "notice info";
@@ -2380,12 +2712,16 @@ function switchTab(tabId) {
 document.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
 form.addEventListener("change", (e) => {
   if (e.target.name === "deposit_payment_option") setPaymentFields();
+  if (e.target.name === "effective_start_date") updateBDefaults();
   if (e.target.name === "partner_type") setPartnerTypeFields();
   updateProgress();
 });
-form.addEventListener("input", (e) => { if (e.target.id === "partner_address" && $("second_party_notice_address_same").checked) syncNoticeAddress(); updateProgress(); });
+form.addEventListener("input", (e) => { updateBDefaults(e.target.id); if (e.target.id === "partner_address" && $("second_party_notice_address_same").checked) syncNoticeAddress(); updateProgress(); });
 $("second_party_notice_address_same").addEventListener("change", () => { syncNoticeAddress(); updateProgress(); });
-$("clearButton").addEventListener("click", () => { form.reset(); setPaymentFields(); setPartnerTypeFields(); syncNoticeAddress(); $("downloadLink").classList.add("hidden"); updateProgress(); });
+$("clearButton").addEventListener("click", () => {
+  form.reset();
+  delete form.dataset.b;
+  setPaymentFields(); setPartnerTypeFields(); syncNoticeAddress(); $("downloadLink").classList.add("hidden"); updateProgress(); });
 $("historySearch").addEventListener("input", (e) => renderHistoryTable(e.target.value));
 
 // Render Kamus Tag
