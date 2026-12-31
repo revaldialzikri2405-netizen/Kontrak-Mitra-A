@@ -859,6 +859,22 @@
  .tabs .tab-btn.active{background:radial-gradient(circle at right center,#ffffff12 0 32px,#ffdc5150 33px,transparent 34px 44px,#ffffff14 45px,transparent 46px),var(--cta)}
 }
 
+
+/* Keep the workspace on white paper while the surrounding shell stays dark. */
+[data-theme=dark] :is(.login-suite,.tab-panel,.tabs,.history-preview-dialog){
+ color-scheme:light; --surface:#fff; --surface-solid:#fff; --surface-2:#f4faf7;
+ --input-bg:#fff; --text:#102f27; --text-soft:#49665b; --border:#d6e8df; --border-strong:#abc9bc;
+ --accent:#00734f; --accent-2:#006346; --mint:#e1f6eb; --info-bg:#effaf4; --rim:#fff;
+ --warn:#935d00; --warn-bg:#fff6cc; --danger:#b91c32; --danger-bg:#fff1f2;
+ color:var(--text);
+}
+[data-theme=dark] :is(.login-suite,.tab-panel,.history-preview-dialog) :is(input,select,textarea){color-scheme:light}
+[data-theme=dark] .tab-panel>.card {background:#fff}
+[data-theme=dark] .tab-panel .btn-danger{color:#674600;background:#fff7d6;border-color:#e7c959}
+[data-theme=dark] .tab-panel .btn-danger:hover{background:#ffe479}
+[data-theme=dark] .history-pill:is(.active,.upcoming){--status-color:#006748}
+[data-theme=dark] .history-pill:is(.urgent,.soon){--status-color:#734900;background:#fff1ad}
+[data-theme=dark] .history-pill.urgent{box-shadow:inset 0 0 0 1px #ddb027}
 </style>
 </head>
 <body>
@@ -1309,7 +1325,7 @@
   <section id="tabHistory" class="tab-panel hidden">
     <div class="card">
       <h2>Riwayat Kontrak</h2>
-      <p class="muted">Sisa waktu dihitung sampai tanggal akhir kontrak per <span id="historyAsOf">hari ini</span>.</p>
+      <p class="muted">Sisa hari hingga kontrak berakhir diperbarui otomatis pukul 00.00 WIB. Hari ini <span id="historyAsOf">…</span>.</p>
       <div class="history-filter">
         <input type="search" id="historySearch" aria-label="Cari kontrak" placeholder="Cari nama mitra, nomor kontrak, atau kode…">
         <select id="historyPeriodFilter" aria-label="Filter masa berlaku">
@@ -2426,18 +2442,23 @@ function renderHistoryTable() {
   tbody.innerHTML=rows.join("") || '<tr class="history-empty"><td colspan="5" class="muted">'+
     (historyList.length ? "Tidak ada kontrak yang sesuai dengan pencarian atau filter." : "Belum ada riwayat kontrak.")+'</td></tr>';
 }
+// Only redraw on a new WIB date. Re-arm on wake and recover from delayed timers or clock changes.
+let historyDayTimer;
 function refreshHistoryDay() {
-  if (!document.hidden && lastHistoryDay!==undefined && lastHistoryDay!==wibDay()) renderHistoryTable();
-}
-function scheduleHistoryDay() {
-  // Midnight WIB is 17:00 UTC on the preceding date.
-  const nextMidnight=(wibDay()+1)*DAY_MS-7*3600000;
-  setTimeout(()=>{ refreshHistoryDay(); scheduleHistoryDay(); },Math.max(1000,nextMidnight-Date.now()+100));
+  clearTimeout(historyDayTimer);
+  if (document.hidden) return;
+  const now = new Date();
+  const today = wibDay(now);
+  const midnight = (today + 1) * DAY_MS - 7 * 3600000;
+  const delay = Math.min(60000, Math.max(100, midnight - now.getTime() + 50));
+  historyDayTimer = setTimeout(refreshHistoryDay, delay);
+  if (lastHistoryDay !== undefined && lastHistoryDay !== today) renderHistoryTable();
 }
 document.addEventListener("visibilitychange",refreshHistoryDay);
 window.addEventListener("pageshow",refreshHistoryDay);
 window.addEventListener("focus",refreshHistoryDay);
-scheduleHistoryDay();
+document.addEventListener("resume",refreshHistoryDay);
+refreshHistoryDay();
 
 
 function populateSettingsForm() {
